@@ -4,12 +4,17 @@ A small, self-hosted SIEM for Linux. It pulls in SSH/sudo logs and Suricata aler
 
 I built it to learn how a SIEM works end to end: ingestion, normalization, detection, and triage. It's a learning project that runs well on a single host, not a replacement for Wazuh or Splunk.
 
-> **Status:** early development. Don't expose it to the internet.
+## Security model
 
-<img width="1911" height="968" alt="image" src="https://github.com/user-attachments/assets/d23135f7-7e05-484b-8115-85a9264d6334" />
+Greywatch is single-operator, self-hosted software for a single host. It runs one SQLite database in WAL mode with a single writer; it is not multi-tenant and is not a Splunk or Wazuh replacement. There is no alert delivery yet — webhook and email delivery are planned for v0.2.1.
 
-<!-- TODO: add a dashboard screenshot or GIF here. This is the single most useful thing you can add. -->
-<!-- ![Greywatch dashboard](docs/images/dashboard.png) -->
+- **Dashboard access:** one shared credential through Caddy basic auth. Caddy terminates TLS and injects the API token server-side, so the browser never sees the token.
+- **Agent ingestion:** per-agent ingest keys (`gw_...`), revocable and rotatable, restricted to `POST /api/v1/events/ingest`.
+- **Backend network:** bound to loopback only; TLS is terminated at Caddy.
+
+![Greywatch dashboard](docs/images/dashboard.png)
+
+> The screenshot above must be captured from a running instance before announce. Agent 4 will handle the actual image work.
 
 ## What it does
 
@@ -31,7 +36,7 @@ Backend is FastAPI + SQLite, frontend is React + Vite. Everything runs on one ma
 
 ## Quick start
 
-You need Linux, Python 3.10+ and Node 18+. <!-- TODO: confirm the real minimum versions -->
+You need Linux, Python 3.14+ (CI-tested); untested below 3.12. Node ^20.19.0 || >=22.12.0.
 
 ```bash
 git clone https://github.com/AnuragR3k/greywatch.git
@@ -40,7 +45,7 @@ cd greywatch
 # backend
 python3 -m venv .venv
 source .venv/bin/activate
-pip install -e .          # TODO: confirm this is the right command for pyproject.toml
+pip install -r backend/requirements.txt
 uvicorn backend.app.main:app --host 127.0.0.1 --port 8000
 
 # frontend (second terminal)
@@ -86,19 +91,6 @@ Both collectors are off by default.
 
 More rules are planned (see below). Rule definitions live in `rules/`.
 
-## Security
-
-By default, only `/` and `/health` are public. Everything else only accepts connections from localhost.
-
-To reach the API from another machine, set a token and send it with each request:
-
-```bash
-export GREYWATCH_API_TOKEN="a-long-random-string"
-curl -H "Authorization: Bearer $GREYWATCH_API_TOKEN" http://HOST:8000/api/v1/events
-```
-
-The dashboard is a static JS app and can't safely hold that token. For remote use, put it behind a reverse proxy that handles login.
-
 ## Tests
 
 ```bash
@@ -111,7 +103,7 @@ CI runs the same checks on every push. The tests use synthetic Suricata records.
 ## Known limitations
 
 - Only one hand-written detection rule so far
-- SQLite can throw `database is locked` if the API and a collector write at the same time (WAL mode helps)
+- Single-writer SQLite; one host; WAL mode with `busy_timeout=5000`
 - Only Suricata `alert` records create alerts; DNS/HTTP/TLS/flow are stored as context
 - Tested on Fedora so far
 

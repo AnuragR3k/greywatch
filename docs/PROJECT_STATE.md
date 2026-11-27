@@ -1,5 +1,7 @@
 # Greywatch — Project State
 
+> **Stale docs:** Line counts and test counts in this file are stale (main.py is 1620 lines, not 143; tests are 1027 cases, not 1023). Verify against the live repo before relying on them.
+
 > **Status:** Under active development. This document is a verified snapshot of the repository as of the date below. Update it after every completed feature.
 
 - **Last verified:** 2026-10-31 (§4 commands re-run on this date; event-retention feature added on `feat/event-retention`; rows marked NOT RERUN were not re-executed and may be stale)
