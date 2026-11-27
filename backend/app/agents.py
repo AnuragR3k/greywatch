@@ -11,6 +11,7 @@ This module provides:
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import hmac
 import json
@@ -231,6 +232,35 @@ def _parse_expiration_timestamp(value: str) -> datetime:
         raise ValueError(f"invalid expiration timestamp: {value!r}") from exc
 
 
+def _parse_iterations() -> int:
+    """Parse GREYWATCH_KEY_HASH_ITERATIONS safely.
+
+    Returns DEFAULT_KEY_HASH_ITERATIONS when the env var is unset or
+    non-numeric (logging a warning in the latter case). The result is
+    clamped to [1, MAX_KEY_HASH_ITERATIONS].
+    """
+    raw = os.environ.get("GREYWATCH_KEY_HASH_ITERATIONS")
+    if raw is None:
+        return DEFAULT_KEY_HASH_ITERATIONS
+    raw = raw.strip()
+    if not raw:
+        return DEFAULT_KEY_HASH_ITERATIONS
+    try:
+        iterations = int(raw)
+    except ValueError:
+        logger.warning(
+            "Invalid GREYWATCH_KEY_HASH_ITERATIONS %r; using default %d",
+            raw,
+            DEFAULT_KEY_HASH_ITERATIONS,
+        )
+        return DEFAULT_KEY_HASH_ITERATIONS
+    if iterations < 1:
+        return 1
+    if iterations > MAX_KEY_HASH_ITERATIONS:
+        return MAX_KEY_HASH_ITERATIONS
+    return iterations
+
+
 def _hash_key(plaintext_key: str, iterations: Optional[int] = None) -> str:
     """Hash an API key using PBKDF2-HMAC-SHA256.
 
@@ -242,7 +272,8 @@ def _hash_key(plaintext_key: str, iterations: Optional[int] = None) -> str:
             (configurable via GREYWATCH_KEY_HASH_ITERATIONS env var).
     """
     if iterations is None:
-        iterations = int(os.environ.get("GREYWATCH_KEY_HASH_ITERATIONS", str(DEFAULT_KEY_HASH_ITERATIONS)))
+        iterations = _parse_iterations()
+    iterations = min(iterations, MAX_KEY_HASH_ITERATIONS)
     salt = secrets.token_bytes(16)
     key_hash = hashlib.pbkdf2_hmac("sha256", plaintext_key.encode("utf-8"), salt, iterations)
     # Store as: algorithm$iterations$salt$hash (all hex)
@@ -997,7 +1028,7 @@ def authenticate_api_key(plaintext_key: str) -> Optional[AuthResult]:
             # Rehash-on-auth: if stored hash uses fewer iterations than current default,
             # re-hash the key with current default and update the stored hash.
             # This gradually upgrades all existing hashes over time.
-            current_iterations = int(os.environ.get("GREYWATCH_KEY_HASH_ITERATIONS", str(DEFAULT_KEY_HASH_ITERATIONS)))
+            current_iterations = _parse_iterations()
             if stored_iterations is not None and stored_iterations < current_iterations:
                 new_hash = _hash_key(plaintext_key, current_iterations)
                 try:
@@ -1029,15 +1060,13 @@ def authenticate_api_key(plaintext_key: str) -> Optional[AuthResult]:
                         exc,
                     )
 
-            # Update last_used_at
+            # Update last_used_at and agent last_seen_at in a single connection.
             now = _utc_now()
             with _connection() as conn:
                 conn.execute(
                     "UPDATE api_keys SET last_used_at = ? WHERE id = ?",
                     (now, row["key_id"]),
                 )
-            # Update agent last_seen_at
-            with _connection() as conn:
                 conn.execute(
                     "UPDATE agents SET last_seen_at = ? WHERE id = ?",
                     (now, row["agent_id"]),
@@ -1135,12 +1164,14 @@ async def check_agent_rate_limit(
         return True, 0
 
 
-def reset_agent_rate_limit(agent_id: int) -> None:
+async def reset_agent_rate_limit(agent_id: int) -> None:
     """Reset rate limit buckets for an agent (e.g., after key rotation)."""
     global _agent_buckets
-    keys_to_remove = [k for k in _agent_buckets if k[0] == agent_id]
-    for k in keys_to_remove:
-        del _agent_buckets[k]
+    lock = _get_agent_buckets_lock()
+    async with lock:
+        keys_to_remove = [k for k in _agent_buckets if k[0] == agent_id]
+        for k in keys_to_remove:
+            del _agent_buckets[k]
 
 
 # =============================================================================

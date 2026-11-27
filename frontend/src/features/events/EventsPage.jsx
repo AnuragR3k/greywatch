@@ -80,7 +80,7 @@ export function EventsPage() {
   const [timeRange, setTimeRange] = useState('24h')
   const [page, setPage] = useState(1)
 
-  const now = useMemo(() => Date.now(), [])
+  const [now] = useState(() => Date.now())
   const rangeMs = TIME_RANGES.find((r) => r.value === timeRange)?.ms ?? null
 
   const typeOptions = useMemo(() => {

@@ -659,7 +659,7 @@ def _agent_key_from_headers(headers) -> str:
     then ``X-API-Key``. Every duplicate header value is inspected.
     """
     for value in headers.getlist("Authorization"):
-        if value.startswith("Bearer "):
+        if value.lower().startswith("bearer "):
             credential = value[len("Bearer "):].strip()
             if credential.startswith(KEY_PREFIX):
                 return credential
@@ -968,7 +968,7 @@ def _check_trust_boundary(request: Request) -> tuple[int, str] | None:
     bearer_credentials = [
         value[len("Bearer "):].strip()
         for value in auth_headers
-        if value.startswith("Bearer ")
+        if value.lower().startswith("bearer ")
     ]
 
     # Agent credentials are exclusive. Prefer Authorization when it carries an
@@ -1123,8 +1123,30 @@ def root():
     }
 
 
+# In-memory rate limit for the public /health endpoint: client IP -> request
+# timestamps (seconds since epoch). 60 requests per minute per client IP.
+_health_requests = {}
+_health_lock = threading.Lock()
+_HEALTH_RATE_LIMIT = 60
+_HEALTH_WINDOW_SECONDS = 60.0
+
+
 @app.get("/health", tags=["meta"])
 def health(request: Request):
+    # Simple in-memory rate limit: 60 requests per minute per client IP.
+    client_ip = request.client.host if request.client else "unknown"
+    now = time.time()
+    with _health_lock:
+        stamps = [
+            t
+            for t in _health_requests.get(client_ip, [])
+            if now - t < _HEALTH_WINDOW_SECONDS
+        ]
+        if len(stamps) >= _HEALTH_RATE_LIMIT:
+            return JSONResponse(status_code=429, content={"detail": "Too many requests"})
+        stamps.append(now)
+        _health_requests[client_ip] = stamps
+
     # Lightweight health check - avoid PRAGMA quick_check on every request
     # Just verify the database file exists and we can connect
     import os

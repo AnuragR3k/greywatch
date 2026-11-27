@@ -9,7 +9,7 @@
 // set (never over a truncated page), then sliced into pages. The page controls
 // (Previous / Next, boundary disabling, page indicator) are real and driven by
 // the sliced result set.
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { AlertTriangle } from 'lucide-react'
 import { useIncidents, useAcknowledgeIncident, useResolveIncident } from '@/hooks/useTelemetry'
 import { Panel } from '@/components/ui/Panel'
@@ -89,12 +89,6 @@ export function IncidentsPage() {
   const currentPage = Math.min(Math.max(page, 1), totalPages)
   const pageRows = allRows.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE)
   const openCount = allRows.filter((i) => i.status === 'open').length
-
-  // Reset to page 1 whenever the result-set parameters change or the current
-  // page is no longer valid (items resolved/deleted while viewing a later page).
-  useEffect(() => {
-    if (page > totalPages) setPage(1)
-  }, [statusFilter, severityFilter, sourceIpFilter, search, totalPages, page])
 
   const handleAction = useCallback(async () => {
     if (confirmId == null || !confirmAction) return

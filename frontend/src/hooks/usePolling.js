@@ -41,13 +41,14 @@ export function usePolling(fn, { intervalMs = 15000, enabled = true, immediate =
       abortRef.current = null
     }
   }, [])
+  const tickRef = useRef(tick)
 
   const start = useCallback(() => {
     stop()
     if (!enabled) return
-    if (immediate) tick()
-    timerRef.current = setInterval(tick, intervalMs)
-  }, [stop, tick, enabled, immediate, intervalMs])
+    if (immediate) tickRef.current()
+    timerRef.current = setInterval(tickRef.current, intervalMs)
+  }, [stop, enabled, immediate, intervalMs])
 
   useEffect(() => {
     start()

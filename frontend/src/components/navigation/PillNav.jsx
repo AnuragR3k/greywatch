@@ -186,7 +186,8 @@ const PillNav = ({
   const pendingRef = useRef(null);
   const [selected, setSelected] = useState(defaultActiveIndex);
   const [collapsed, setCollapsed] = useState(collapse === 'always');
-  const [open, setOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const open = menuOpen && collapsed;
   const [panelShown, setPanelShown] = useState(false);
 
   const controlled = activeHref !== undefined;
@@ -195,6 +196,8 @@ const PillNav = ({
   const hasLogo = Boolean(logo);
   const fill = hoverEffect === 'fill';
   const glide = !fill && (hoverEffect === 'glide' || indicator === 'pill');
+  const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ?? false;
+  const panelShownEffective = reduce ? open : panelShown;
 
   const settings = {
     hoverEffect,
@@ -204,7 +207,10 @@ const PillNav = ({
     stretch: clamp(stretch, 0, 1)
   };
   const settingsRef = useRef(settings);
-  settingsRef.current = settings;
+
+  useEffect(() => {
+    settingsRef.current = settings;
+  });
 
   const palette = THEMES[theme] ?? THEMES.dark;
   const vars = { ...palette, ...(SIZES[size] ?? SIZES.md) };
@@ -604,10 +610,6 @@ const PillNav = ({
     });
   }, [collapsed, joined]);
 
-  useEffect(() => {
-    if (!collapsed && open) setOpen(false);
-  }, [collapsed, open]);
-
   useLayoutEffect(() => {
     const panel = panelRef.current;
     const root = rootRef.current;
@@ -638,7 +640,6 @@ const PillNav = ({
       });
     } else {
       if (reduce) {
-        setPanelShown(false);
         return undefined;
       }
       const morph = panel.animate([{ clipPath: end }, { clipPath: start }], {
@@ -665,11 +666,11 @@ const PillNav = ({
     const onPointerDown = event => {
       const target = event.target;
       if (target instanceof Node && rootRef.current?.contains(target)) return;
-      setOpen(false);
+      setMenuOpen(false);
     };
     const onKeyDown = event => {
       if (event.key !== 'Escape') return;
-      setOpen(false);
+      setMenuOpen(false);
       toggleRef.current?.focus();
     };
     document.addEventListener('pointerdown', onPointerDown);
@@ -696,9 +697,9 @@ const PillNav = ({
   };
 
   const toggle = () => {
-    const next = !open;
+    const next = !menuOpen;
     if (next) setPanelShown(true);
-    setOpen(next);
+    setMenuOpen(next);
     onMenuToggle?.(next);
   };
 
@@ -732,7 +733,7 @@ const PillNav = ({
       data-items={itemStyle}
       data-collapsed={collapsed ? '' : undefined}
       data-open={open ? '' : undefined}
-      data-panel={panelShown ? '' : undefined}
+      data-panel={panelShownEffective ? '' : undefined}
       style={{ ...vars, ...style }}
       aria-label={ariaLabel}
     >
@@ -819,7 +820,7 @@ const PillNav = ({
         </button>
       )}
 
-      {collapsed && panelShown && (
+      {collapsed && panelShownEffective && (
         <div ref={panelRef} id={panelId} className={[PANEL, SURFACE].join(' ')}>
           <ul className={MENU}>
             {items.map((item, index) => (
@@ -832,7 +833,7 @@ const PillNav = ({
                     tabIndex: open ? undefined : -1,
                     onClick: event => {
                       choose(item, index, event);
-                      setOpen(false);
+                      setMenuOpen(false);
                       onMenuToggle?.(false);
                     }
                   },

@@ -2,7 +2,7 @@
 // (last 24h). No fabricated trend: if there are no events, an explicit empty
 // state is shown; a failed fetch offers retry.
 
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { BarChart3 } from 'lucide-react'
 import { Panel, PanelHeader, RefreshButton } from '@/components/ui/Panel'
 import { EmptyState, ErrorState } from '@/components/ui/State'
@@ -30,9 +30,8 @@ function bucketEvents(events, now) {
 }
 
 export function ActivityChart({ events, loading, error, onRetry }) {
-  const now = useMemo(() => Date.now(), [])
+  const [now] = useState(() => Date.now())
   const { counts, max, total } = useMemo(() => bucketEvents(events, now), [events, now])
-
   if (loading) {
     return (
       <Panel>
