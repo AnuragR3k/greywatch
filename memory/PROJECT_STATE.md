@@ -5,8 +5,9 @@
 **Status:** Applied, uncommitted at the time of writing.
 
 - Landing preview now pins below the top edge on desktop (>=1024px, motion-safe)
-  and is scrubbed by ScrollTrigger against a 150vh stage: scale 0.6 → 0.8,
-  then holds (no shrink phase). Mobile and reduced-motion keep the static,
+  and is scrubbed by ScrollTrigger against a 180vh stage: scale 0.78 → 1.04
+  (the earlier 0.6/0.8 range +30%), then holds (no shrink phase). The trigger
+  spans the pinned range exactly. Mobile and reduced-motion keep the static,
   full-size card.
 - Preview max width raised 1160 → 1240 so the growth phase reads as near
   full-bleed at 1440.
@@ -17,8 +18,8 @@
   absolute ASCII background wrapper carries `overflow-hidden` instead.
 
 **Verification (actual):**
-- 1440x1000: scale 0.6 at load (744px wide) → 0.8 at scroll ~900 (992px wide),
-  then constant; the pinned card unpins and scrolls away at 0.8.
+- 1440x1000: scale 0.78 at load (967px wide) → 1.04 at scroll ~1150 (1290px
+  wide), then constant; the card unpins and scrolls away at 1.04.
 - 1024x900: sticky + scale work, no horizontal overflow.
 - 390x844: static preview, no transform, no overflow.
 - Reduced motion: static (motion-safe variants off).

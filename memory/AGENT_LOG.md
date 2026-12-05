@@ -316,3 +316,16 @@ then stop (no shrink).
 **Verification:** measured 0.6 at load (744px), 0.8 at scroll ~900 (992px), then
 constant; mobile/reduced-motion static; no overflow or console errors; lint 0;
 build 0; contrast pass.
+
+## 2026-12-05 — Preview scale range +30% (0.78 -> 1.04)
+
+**Agent role:** OpenCode (DeepSeek V4.1 Flash)
+
+**Task:** Increase both ends of the scroll-scale range by 30%.
+
+**Changes:** 0.6 -> 0.78 and 0.8 -> 1.04; ScrollTrigger start/end now span the
+pinned range (start at 6vh, end += stage - card - offset); stage 150vh -> 180vh.
+
+**Verification:** 967px wide at load, 1290px at full scale, constant after;
+mobile/reduced-motion static; no overflow/console errors; lint 0; build 0;
+contrast pass.

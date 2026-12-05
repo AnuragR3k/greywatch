@@ -45,7 +45,7 @@ export function LandingPage({ onEnterDashboard }) {
   const previewRef = useRef(null)
 
   // Scroll-scrubbed scale on the dashboard preview. The preview pins under the
-  // top edge while it grows from 60% to 80% of its size, then holds there.
+  // top edge while it grows from 78% to 104% of its size, then holds there.
   // Desktop only; reduced motion keeps it static.
   useGSAP(
     () => {
@@ -57,16 +57,19 @@ export function LandingPage({ onEnterDashboard }) {
         const el = previewRef.current
         if (!stage || !el) return undefined
 
-        gsap.set(el, { scale: 0.6, transformOrigin: '50% 50%' })
+        const topOffset = Math.round(window.innerHeight * 0.06)
+        gsap.set(el, { scale: 0.78, transformOrigin: '50% 50%' })
         const tl = gsap.timeline({
           scrollTrigger: {
             trigger: stage,
-            start: 'top top',
-            end: 'bottom bottom',
+            start: `top ${topOffset}px`,
+            // Span the pinned range exactly, so the growth finishes as the
+            // card starts to unpin.
+            end: () => `+=${Math.max(stage.offsetHeight - el.offsetHeight - topOffset, 1)}`,
             scrub: 0.5,
           },
         })
-        tl.to(el, { scale: 0.8, ease: 'none', duration: 1 })
+        tl.to(el, { scale: 1.04, ease: 'none', duration: 1 })
 
         return () => gsap.set(el, { clearProps: 'transform' })
       })
@@ -138,7 +141,7 @@ export function LandingPage({ onEnterDashboard }) {
               Greywatch collects Linux authentication and network telemetry, applies detection rules,
               and gives you a fast, focused console to investigate and resolve alerts.
             </p>
-            <div ref={stageRef} className="relative mt-14 w-full motion-safe:lg:h-[150vh]">
+            <div ref={stageRef} className="relative mt-14 w-full motion-safe:lg:h-[180vh]">
               <div
                 ref={previewRef}
                 className="mx-auto w-full max-w-[1240px] origin-center will-change-transform motion-safe:lg:sticky motion-safe:lg:top-[6vh]"
