@@ -556,3 +556,42 @@ contrast pass.
 (`'Overview'` vs `'Operational overview'`) is still open and unrelated to the
 landing page. `logo.svg` and `frontend/vite.demo.config.js` remain untracked
 scratch files in the repo.
+
+## 2026-12-05 — Agent — Greywatch landing: cards scattered mid-screen, in front (resume)
+
+**Agent role:** OpenCode (MiniMax M3.1 Flash)
+
+**Task:** Resume the Greywatch landing "#why" work. The user supplied a
+reference frame (Orchid "IAM Tools See Less and Less") and asked for the cards
+clustered in the middle of the screen, overlapping the headline, layered in
+front of the text.
+
+**Changes:**
+- Replaced the two-column edge layout with a free scatter (`CARD_PLACEMENTS`):
+  six `left`/`top` positions, applied at runtime as a percentage of stage
+  width and a fraction of stage height. Removed `CARD_SIDES`,
+  `CARD_TOP_FRACTION`, the `columns` grouping and the column-packing layout.
+- Statement block lost `z-10`, card container gained `z-20` — cards now layer
+  in front of the copy, as in the reference.
+- Added a runtime collision pass: a card is pushed down when it would cover
+  another card's title or body copy.
+- Drift made uniform (`travel = base`). The previous per-card differential
+  (`base + i * 4`) let cards creep onto each other's copy during the scroll,
+  measured at 1280x720 clipping 4px of body copy at progress 1.05.
+- Fixed a bug in my own change: `CARD_PLACEMENTS` held `left` as a string
+  (`'8%'`), so `(place.left / 100) * width` was `NaN`, the inline `left` was
+  dropped, and every card stacked vertically down the left edge. `left` is now
+  a plain number.
+
+**Files changed:** `frontend/src/features/landing/LandingPage.jsx`,
+`memory/PROJECT_STATE.md`, `memory/AGENT_LOG.md`.
+
+**Verification:** Playwright/chromium via `~/.proto/tools/bun/1.3.11/bun` at
+1920x1080, 1440x900, 1280x720, 1024x900, 390x844 across scroll progress
+0/0.15/0.35/0.6/0.85/1.05 — 0 card-card copy coverage, `scrollWidth ===
+clientWidth` at every stop, 0 console/page errors. Card x positions at
+1440x900: 115, 749, 317, 950, 144, 634 (spread across the middle, overlapping
+the centred statement). Reduced motion static; mobile single column. lint 0,
+build 0, contrast pass.
+
+**Committed:** yes — see below. Not pushed yet at the time of writing.

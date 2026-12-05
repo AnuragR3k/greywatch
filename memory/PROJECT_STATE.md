@@ -1,5 +1,48 @@
 # Greywatch — Session Project State
 
+## 2026-12-05 — Landing "why" section: cards scattered in the middle, in front
+
+**Status:** Applied, committing.
+
+The user supplied a reference frame (the Orchid "IAM Tools See Less and Less"
+section) and asked for the cards clustered in the **middle** of the screen
+overlapping the headline, layered **in front** of the text — not pushed to the
+left and right edges as before.
+
+- The two-column edge layout was replaced with a free scatter
+  (`CARD_PLACEMENTS`): six `left`/`top` positions as a percentage of the stage
+  width and a fraction of its height, applied at runtime. The old
+  `CARD_SIDES` / `CARD_TOP_FRACTION` constants and the column-packing layout
+  are gone.
+- Cards are now layered **in front** of the statement: the statement block lost
+  its `z-10` and the card container got `z-20`. In the reference the cards
+  overlap the headline.
+- A runtime collision pass pushes a card down when it would cover another
+  card's title or body copy, so cards may overlap each other but never hide
+  each other's text.
+- Drift is now **uniform** (`travel = base` for every card). A per-card
+  differential (`base + i * 4`) let cards creep onto each other's copy during
+  the scroll — the rest-time collision resolution stopped holding — and was
+  measured at 1280x720 clipping 4px of body copy at progress 1.05.
+
+**Bug found and fixed while implementing:** `CARD_PLACEMENTS` initially held
+`left` as a string (`'8%'`), so `(place.left / 100) * width` was `NaN` and the
+inline `left` was silently dropped — every card fell back to `left: 0` and
+stacked vertically down the left edge. `left` is now a plain number.
+
+**Verification (actual, Playwright/chromium via `~/.proto/tools/bun/1.3.11/bun`):**
+- 1920x1080, 1440x900, 1280x720, 1024x900, 390x844 at scroll progress
+  0/0.15/0.35/0.6/0.85/1.05: 0 card-card copy coverage, `scrollWidth ===
+  clientWidth` at every stop, 0 console/page errors.
+- Card x positions at 1440x900: 115, 749, 317, 950, 144, 634 — spread across
+  the middle of the stage, overlapping the centred statement.
+- Reduced motion (1440x900): card bodies `transform: none`, `opacity: 1`,
+  wrapper `position: static`, sticky wrapper not pinned, no overflow.
+- Mobile 390x844: all six cards `position: static`, single column, 350px wide.
+- `bun run lint` 0, `bun run build` 0 (pre-existing chunk-size warning),
+  `bun run check:contrast` all pass.
+
+
 ## 2026-12-05 — Landing "why" section: sequenced arrival
 
 **Status:** Applied, committing.

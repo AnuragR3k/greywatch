@@ -44,22 +44,20 @@ const STATEMENT_CARDS = [
   },
 ]
 
-// Horizontal placement of the six cards (desktop only). Vertical positions are
-// measured at runtime so a card never covers another one, whatever the card
-// height and viewport height turn out to be.
-const CARD_SIDES = [
-  'lg:left-[1%]',
-  'lg:right-[2%]',
-  'lg:left-[6%]',
-  'lg:right-[5%]',
-  'lg:left-[2%]',
-  'lg:right-[1%]',
+// Scatter of the six cards around the statement, mirroring the reference:
+// the cluster sits in the middle of the screen and overlaps the headline,
+// with the statement layered on top so it stays readable.
+//
+// `left` is a percentage of the stage width, `top` a fraction of its height.
+// A runtime pass then pushes any card that would cover another card's copy.
+const CARD_PLACEMENTS = [
+  { left: 8, top: 0.0 },
+  { left: 52, top: 0.14 },
+  { left: 22, top: 0.3 },
+  { left: 66, top: 0.44 },
+  { left: 10, top: 0.62 },
+  { left: 44, top: 0.78 },
 ]
-
-// Preferred vertical position of each card, as a fraction of the stage height.
-// The runtime layout only pushes a card down when it would collide with the
-// one above it, so these stay the resting arrangement.
-const CARD_TOP_FRACTION = [0.02, 0.06, 0.34, 0.38, 0.66, 0.7]
 
 /** Translucent glass card used around the "why" statement. */
 function StatementCard({ icon: Icon, title, body, className = '' }) {
@@ -157,8 +155,6 @@ export function LandingPage({ onEnterDashboard }) {
         )
 
         const cards = gsap.utils.toArray('[data-why-card]', stage)
-        const columns = [[], []]
-        cards.forEach((card, i) => columns[i % 2].push(card))
 
         // The visible card is the inner element; the wrapper is the positioned
         // box that the layout measures. The entrance animates the inner one
@@ -166,41 +162,41 @@ export function LandingPage({ onEnterDashboard }) {
         // same property of the same element.
         const cardBodies = cards.map((card) => card.firstElementChild)
 
-        // Place the cards in two columns. The scattered look comes from the
-        // horizontal offsets and the drift below; the vertical positions are
-        // measured so that no card ever covers the text of another one.
+        // Place the cards. The scatter comes from the positions above; the
+        // statement is layered on top of them, so the headline stays readable
+        // while cards pass behind it.
         const layout = () => {
           const height = inner.clientHeight || window.innerHeight
-          columns.forEach((column) => {
-            const heights = column.map((card) => card.offsetHeight)
-            const sum = heights.reduce((total, value) => total + value, 0)
-            const slack = height - 16 - sum
-
-            // Place the column with the preferred gap, then tighten it if the
-            // column does not fit the stage, and only pull the column up as a
-            // last resort.
-            const place = (gap) => {
-              let cursor = 0
-              column.forEach((card, k) => {
-                const index = cards.indexOf(card)
-                const cardHeight = heights[k]
-                let top = Math.round(CARD_TOP_FRACTION[index] * height)
-                if (top < cursor) top = cursor
-                card.style.top = `${top}px`
-                cursor = top + cardHeight + gap
-              })
-              return cursor - gap - (height - 8)
-            }
-
-            const preferred = Math.min(Math.round(height * 0.022), Math.floor(slack / (column.length - 1)))
-            let overflow = place(Math.max(10, preferred))
-            if (overflow > 0) overflow = place(8)
-            if (overflow > 0) {
-              column.forEach((card) => {
-                card.style.top = `${Math.round(Number.parseInt(card.style.top, 10) - overflow)}px`
-              })
-            }
+          const width = inner.clientWidth || window.innerWidth
+          cards.forEach((card, i) => {
+            const place = CARD_PLACEMENTS[i]
+            card.style.left = `${Math.round((place.left / 100) * width)}px`
+            card.style.top = `${Math.round(place.top * height)}px`
           })
+
+          // A card may pass over another card, but it must never cover the
+          // other one's title or body copy. Push the covered card down until
+          // its copy is clear again.
+          const copyOf = (card) => {
+            const body = card.firstElementChild
+            return [body.querySelector('h3'), body.querySelector('p')].map((el) => el.getBoundingClientRect())
+          }
+          for (let pass = 0; pass < 8; pass++) {
+            let moved = false
+            for (let i = 0; i < cards.length; i++) {
+              for (let j = i + 1; j < cards.length; j++) {
+                const box = cards[i].getBoundingClientRect()
+                const clash = copyOf(cards[j]).find(
+                  (r) => box.left < r.right && box.right > r.left && box.top < r.bottom && box.bottom > r.top,
+                )
+                if (!clash) continue
+                const top = Number.parseInt(cards[j].style.top, 10) + Math.ceil(clash.bottom - box.top) + 12
+                cards[j].style.top = `${top}px`
+                moved = true
+              }
+            }
+            if (!moved) break
+          }
         }
         layout()
 
@@ -239,15 +235,11 @@ export function LandingPage({ onEnterDashboard }) {
         const STEP = 0.03
 
         cards.forEach((card, i) => {
-          const column = columns.findIndex((c) => c.includes(card))
-          const row = columns[column].indexOf(card)
-          // Drift distance per card. Cards that share a column must not
-          // converge as they rise, or the lower one climbs over the copy of
-          // the card above it — so within a column the upper card travels
-          // further and the gap only ever widens. The two columns differ
-          // slightly so the stack still reads as layered rather than as one
-          // rigid block.
-          const travel = base + (columns[column].length - 1 - row) * 16 + (column === 0 ? 18 : -18)
+          // Every card drifts up by the same distance, so the scatter keeps
+          // its shape for the whole scroll and the collision resolution above
+          // stays valid at every step. Any difference in travel would let one
+          // card creep onto the copy of another as the section scrolls.
+          const travel = base
 
           const enterAt = ENTER_AT + i * STEP
           const driftAt = enterAt + ENTER_DUR
@@ -358,7 +350,7 @@ export function LandingPage({ onEnterDashboard }) {
               <div ref={whyInnerRef} className="relative mx-auto flex w-full max-w-[1500px] flex-col justify-center gap-12 px-5 py-24 lg:h-full lg:gap-0 lg:px-10 lg:py-0">
                 <div
                   ref={whyTextRef}
-                  className="relative z-10 order-1 text-center"
+                  className="relative order-1 text-center"
                 >
                   <span className="inline-flex items-center rounded-full border border-accent/40 bg-accent/10 px-4 py-1.5 text-xs font-medium tracking-wide text-text-primary/90">
                     Why Greywatch exists
@@ -374,12 +366,14 @@ export function LandingPage({ onEnterDashboard }) {
                   </p>
                 </div>
 
-                <div className="order-2 grid grid-cols-1 gap-6 sm:grid-cols-2 motion-safe:lg:absolute motion-safe:lg:inset-0 motion-safe:lg:block">
-                  {STATEMENT_CARDS.map((card, i) => (
+                {/* The cards float in front of the statement, as in the
+                    reference, so they read as a layered stack over the copy. */}
+                <div className="order-2 z-20 grid grid-cols-1 gap-6 sm:grid-cols-2 motion-safe:lg:absolute motion-safe:lg:inset-0 motion-safe:lg:block">
+                  {STATEMENT_CARDS.map((card) => (
                     <div
                       key={card.title}
                       data-why-card
-                      className={`will-change-transform motion-safe:lg:absolute motion-safe:lg:w-[230px] motion-safe:xl:w-[270px] ${CARD_SIDES[i]}`}
+                      className="will-change-transform motion-safe:lg:absolute motion-safe:lg:w-[230px] motion-safe:xl:w-[270px]"
                     >
                       <StatementCard {...card} />
                     </div>
