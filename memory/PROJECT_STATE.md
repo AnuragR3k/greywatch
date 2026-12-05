@@ -1,5 +1,19 @@
 # Greywatch — Session Project State
 
+## 2026-12-05 — Removed "How it works" section
+
+**Status:** Applied, committing now.
+
+- Deleted the `#architecture` section ("How it works." + the 4 workflow cards)
+  and the now-unused `WORKFLOW` constant.
+- Landing is now exactly two sections: `#top` (hero + scrolling preview) and
+  `#why` (centred statement), then the footer.
+
+**Verification (actual):**
+- DOM sections are exactly `top`, `why`; "How it works" text absent.
+- No console errors; doc width 1440 (no overflow); lint 0; build 0; contrast pass.
+
+
 ## 2026-12-05 — Removed the "Telemetry from the host and the wire" section
 
 **Status:** Applied, committing now.

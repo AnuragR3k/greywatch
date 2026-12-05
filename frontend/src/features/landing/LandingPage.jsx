@@ -12,13 +12,6 @@ import { SocPreview } from './SocPreview'
 
 const GITHUB_URL = 'https://github.com/AnuragR3k/greywatch'
 
-const WORKFLOW = [
-  { step: '01', title: 'Collect', body: 'Journal and Suricata collectors ingest telemetry into SQLite with checkpoints.' },
-  { step: '02', title: 'Normalize', body: 'Records are parsed into a consistent event schema with source provenance.' },
-  { step: '03', title: 'Detect', body: 'Detection rules evaluate events and raise alerts with a bounded evidence window.' },
-  { step: '04', title: 'Investigate', body: 'Analysts review evidence and resolve alerts from the dashboard.' },
-]
-
 export function LandingPage({ onEnterDashboard }) {
   const stageRef = useRef(null)
   const previewRef = useRef(null)
@@ -162,28 +155,6 @@ export function LandingPage({ onEnterDashboard }) {
               </p>
             </AnimatedContent>
           </div>
-        </section>
-
-        {/* Architecture */}
-        <section id="architecture" className="mx-auto max-w-[1360px] px-5 py-24 lg:px-10">
-          <AnimatedContent distance={30} duration={0.7} threshold={0.2}>
-            <h2 className="text-[clamp(26px,3.2vw,38px)] font-semibold leading-tight tracking-tight text-white">How it works.</h2>
-          </AnimatedContent>
-          <AnimatedContent
-            className="mt-10 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
-            distance={50}
-            duration={0.7}
-            stagger={0.08}
-            threshold={0.15}
-          >
-            {WORKFLOW.map((w) => (
-              <div key={w.step} className="rounded-panel border border-border-card bg-card p-5">
-                <span className="font-mono text-xs text-accent">{w.step}</span>
-                <h3 className="mt-2 text-sm font-semibold text-text-primary">{w.title}</h3>
-                <p className="mt-2 text-xs leading-relaxed text-text-muted">{w.body}</p>
-              </div>
-            ))}
-          </AnimatedContent>
         </section>
 
         {/* Footer */}

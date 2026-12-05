@@ -403,3 +403,14 @@ from `LandingPage.jsx`.
 
 **Verification:** section absent from DOM and text; no console errors/overflow;
 lint 0; build 0; contrast pass.
+
+## 2026-12-05 — Remove the How it works section
+
+**Agent role:** OpenCode (DeepSeek V4.1 Flash)
+
+**Task:** Delete the "How it works" section.
+
+**Changes:** Removed `#architecture` and the `WORKFLOW` constant.
+
+**Verification:** sections are top/why only; text absent; no console
+errors/overflow; lint 0; build 0; contrast pass.
