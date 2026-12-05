@@ -11,7 +11,14 @@
   kept; no live data is implied.
 - Hero headline is now "Someone is always trying the door. See when they do."
   with the second sentence in the accent violet; page meta description updated
-  to match.
+  to match. The "Open-source · Linux · FastAPI + React" pill above the headline
+  was removed on request, and the two hero CTAs were replaced by a top-right
+  header (GitHub link + violet Log in → `/dashboard`).
+- Readability: added a radial focus scrim over the ASCII field and raised the
+  hero paragraph to `text-text-primary/85`.
+- Note: the global unlayered `button { background: transparent; color: inherit }`
+  reset beats Tailwind utilities on `<button>` (unlayered > layered), so
+  utility-styled buttons must be `<a>` (as the Log in link now is).
 - GradientASCII hero backdrop palette converted from green
   (`#04140c/#0d3d2a/#10b981/#34d399/#a3e635`) to violet/fuchsia
   (`#0b0518/#2e1065/#7c3aed/#a78bfa/#f0abfc`) to match the dashboard accent.

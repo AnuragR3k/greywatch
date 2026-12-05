@@ -270,3 +270,19 @@ palette; `index.html` meta description.
 no console errors.
 
 **Remaining:** none.
+
+## 2026-12-05 — Landing readability and top-right nav
+
+**Agent role:** OpenCode (DeepSeek V4.1 Flash)
+
+**Task:** Improve hero text clarity; drop the hero CTAs and put GitHub + Log in
+top right; push every change from now on.
+
+**Changes:** radial scrim over GradientASCII; paragraph `text-text-primary/85`;
+removed hero CTA row; added absolute header with GitHub link and accent Log in
+anchor to `#/dashboard`; noted the unlayered button reset issue in memory.
+
+**Verification:** lint 0, no console errors, no overflow at 1440/390, Log in
+navigates to `#/dashboard`, computed button style violet (#a78bfa) with dark text.
+
+**Remaining:** user has asked for a push after every change.

@@ -64,28 +64,43 @@ export function LandingPage({ onEnterDashboard }) {
               className="absolute inset-0"
               style={{ background: 'linear-gradient(180deg, rgba(10,13,16,0.4) 0%, rgba(10,13,16,0) 34%, rgba(10,13,16,0.55) 76%, #0a0d10 100%)' }}
             />
+            {/* Soft focus scrim: keeps the copy readable while the glyph field
+                stays vivid towards the edges. */}
+            <div
+              className="absolute inset-x-0 top-0 h-[56%]"
+              style={{
+                background:
+                  'radial-gradient(ellipse 60% 68% at 50% 34%, rgba(8,8,11,0.86) 0%, rgba(8,8,11,0.6) 46%, rgba(8,8,11,0) 78%)',
+              }}
+            />
           </div>
+          <header className="absolute inset-x-0 top-0 z-10">
+            <div className="mx-auto flex max-w-[1360px] items-center justify-end gap-2 px-5 py-4 lg:px-10">
+              <a
+                href={GITHUB_URL}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-2 rounded-md border border-white/10 bg-black/20 px-3 py-2 text-sm font-medium text-text-secondary backdrop-blur-sm hover:bg-card-hover hover:text-text-primary"
+              >
+                <GithubIcon size={15} /> GitHub
+              </a>
+              <a
+                href="#/dashboard"
+                className="inline-flex items-center gap-2 rounded-md bg-accent px-4 py-2 text-sm font-semibold text-[#0b0518] hover:brightness-110"
+              >
+                Log in <ArrowRight size={15} />
+              </a>
+            </div>
+          </header>
           <div className="relative mx-auto flex max-w-[1360px] flex-col items-center px-5 pb-16 pt-20 text-center lg:px-10 lg:pt-24">
-            <span className="inline-flex items-center gap-2 rounded-full border border-border-card bg-card/60 px-3 py-1 font-mono text-[11px] text-text-muted">
-              Open-source · Linux · FastAPI + React
-            </span>
             <h1 className="mt-6 max-w-[880px] text-balance text-[clamp(38px,6vw,64px)] font-semibold leading-[1.04] tracking-tight text-white">
               Someone is always trying the door.{' '}
               <span className="text-accent">See when they do.</span>
             </h1>
-            <p className="mt-5 max-w-[640px] text-[17px] leading-relaxed text-text-secondary">
+            <p className="mt-5 max-w-[640px] text-[17px] leading-relaxed text-text-primary/85">
               Greywatch collects Linux authentication and network telemetry, applies detection rules,
               and gives you a fast, focused console to investigate and resolve alerts.
             </p>
-            <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-              <button type="button" onClick={onEnterDashboard} className="inline-flex items-center gap-2 rounded-md bg-accent px-5 py-2.5 text-sm font-semibold text-[#04140c] hover:bg-accent-strong">
-                Explore dashboard <ArrowRight size={15} />
-              </button>
-              <a href={GITHUB_URL} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-md border border-border-card px-5 py-2.5 text-sm font-medium text-text-secondary hover:bg-card-hover hover:text-text-primary">
-                <GithubIcon size={15} /> View on GitHub
-              </a>
-            </div>
-
             <div className="mt-14 w-full max-w-[1160px]">
               <SocPreview />
             </div>
