@@ -44,9 +44,11 @@ export function LandingPage({ onEnterDashboard }) {
   const stageRef = useRef(null)
   const previewRef = useRef(null)
 
-  // Scroll-scrubbed scale on the dashboard preview. The preview pins under the
-  // top edge while it grows from 78% to 104% of its size, then holds there.
-  // Desktop only; reduced motion keeps it static.
+  // Scroll-scrubbed scale on the dashboard preview, matching the reference
+  // landing: the preview pins under the top edge and grows from 72% to 106% of
+  // its size, holds full-bleed for a beat, then unpins. The `power1.inOut` ease
+  // makes the growth accelerate and settle rather than track the scroll wheel
+  // linearly. Desktop only; reduced motion keeps it static.
   useGSAP(
     () => {
       if (prefersReducedMotion()) return undefined
@@ -58,18 +60,24 @@ export function LandingPage({ onEnterDashboard }) {
         if (!stage || !el) return undefined
 
         const topOffset = Math.round(window.innerHeight * 0.06)
-        gsap.set(el, { scale: 0.78, transformOrigin: '50% 50%' })
+        // Leave part of the pinned range as a hold at full size, so the
+        // dashboard sits full-bleed for a moment before the next section
+        // follows (the reference lingers on the expanded dashboard).
+        const hold = Math.round(window.innerHeight * 0.12)
+        // Scale from a point ~20% down the card so the reduced preview sits at
+        // the reference's resting height (about two-thirds down the fold)
+        // instead of being pushed low by a centered transform, while the full
+        // 106% still fills the viewport from just under the top edge.
+        gsap.set(el, { scale: 0.72, transformOrigin: '50% 20%' })
         const tl = gsap.timeline({
           scrollTrigger: {
             trigger: stage,
             start: `top ${topOffset}px`,
-            // Span the pinned range exactly, so the growth finishes as the
-            // card starts to unpin.
-            end: () => `+=${Math.max(stage.offsetHeight - el.offsetHeight - topOffset, 1)}`,
+            end: () => `+=${Math.max(stage.offsetHeight - el.offsetHeight - hold, 1)}`,
             scrub: 0.5,
           },
         })
-        tl.to(el, { scale: 1.04, ease: 'none', duration: 1 })
+        tl.to(el, { scale: 1.06, ease: 'power1.inOut', duration: 1 })
 
         return () => gsap.set(el, { clearProps: 'transform' })
       })
@@ -132,19 +140,19 @@ export function LandingPage({ onEnterDashboard }) {
               </a>
             </div>
           </header>
-          <div className="relative mx-auto flex max-w-[1360px] flex-col items-center px-5 pb-16 pt-20 text-center lg:px-10 lg:pt-24">
-            <h1 className="mt-6 max-w-[880px] text-balance text-[clamp(38px,6vw,64px)] font-semibold leading-[1.04] tracking-tight text-white">
-              Someone is always trying the door.{' '}
-              <span className="text-accent">See when they do.</span>
+          <div className="relative mx-auto flex max-w-[1360px] flex-col items-center px-5 pb-16 pt-28 text-center lg:px-10 lg:pt-36">
+            <h1 className="max-w-[840px] text-[clamp(30px,3.6vw,44px)] font-semibold leading-[1.12] tracking-tight text-white">
+              <span className="block">Someone is always trying the door.</span>
+              <span className="block text-accent">See when they do.</span>
             </h1>
-            <p className="mt-5 max-w-[640px] text-[17px] leading-relaxed text-text-primary/85">
+            <p className="mx-auto mt-5 max-w-[600px] text-[16px] leading-[1.7] text-text-primary/85">
               Greywatch collects Linux authentication and network telemetry, applies detection rules,
               and gives you a fast, focused console to investigate and resolve alerts.
             </p>
-            <div ref={stageRef} className="relative mt-14 w-full motion-safe:lg:h-[180vh]">
+            <div ref={stageRef} className="relative mt-20 w-full motion-safe:lg:h-[200vh]">
               <div
                 ref={previewRef}
-                className="mx-auto w-full max-w-[1240px] origin-center will-change-transform motion-safe:lg:sticky motion-safe:lg:top-[6vh]"
+                className="mx-auto w-full max-w-[1300px] will-change-transform motion-safe:lg:sticky motion-safe:lg:top-[6vh]"
               >
                 <SocPreview />
               </div>

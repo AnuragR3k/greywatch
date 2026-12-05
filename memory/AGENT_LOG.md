@@ -344,3 +344,24 @@ contrast pass.
 errors or overflow; lint 0; build 0; contrast pass.
 
 **Remaining:** none.
+
+## 2026-12-05 — Landing hero/zoom aligned to the Orchid reference
+
+**Agent role:** OpenCode (DeepSeek V4.1 Flash)
+
+**Task:** Match the marketing hero layout/type scale and preview scroll-zoom to
+the reference video, keeping branding, header, and sample-data labelling.
+
+**Changes:** `frontend/src/features/landing/LandingPage.jsx` — headline
+`clamp(30px, 3.6vw, 44px)` with `leading-[1.12]` and two block-span sentences;
+subhead 16px / `max-w-[600px]`; more top padding and stage gap; preview scale
+`0.72 → 1.06` with a `power1.inOut` ease and `transformOrigin: '50% 20%'`;
+stage `200vh` with a `12vh` full-size hold before unpin.
+
+**Verification:** Playwright — 1440x1000 (920→1354px), 1280x720 (863→1270px, card
+top 66.7%), 1024x900 (678→996px) all grow-while-pinned then hold; 390x844 and
+reduced-motion static full-size; no document overflow; 0 console errors; lint 0;
+build 0; contrast pass.
+
+**Remaining:** none. Optional follow-up: lengthen the full-size hold further if
+desired (currently `12vh`).

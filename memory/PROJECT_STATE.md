@@ -1,5 +1,44 @@
 # Greywatch — Session Project State
 
+## 2026-12-05 — Landing hero + scroll-zoom matched to the Orchid reference
+
+**Status:** Applied, committing now.
+
+- Compared the landing at 1280x720 against the Orchid Security reference
+  (`/home/ry3k/2026-12-05 18-25-31.mp4`): reference headline ~32px with ~36px
+  lines in a narrow centred column, a ~100px nav→headline gap, and the preview
+  card top at ~66.5% of the fold. Ours had a 64px headline and the card at
+  ~81% at 1280x720.
+- Hero type/rhythm (`features/landing/LandingPage.jsx`):
+  - Headline → `clamp(30px, 3.6vw, 44px)` (was `clamp(38px, 6vw, 64px)`),
+    `leading-[1.12]`, `max-w-[840px]`. Removed `text-balance` and split the two
+    sentences into block spans so line 1 = statement, line 2 = accent payoff at
+    every width (it previously broke mid-sentence, e.g. "trying / the door").
+  - Subhead → 16px / `max-w-[600px]` (was 17px / 640px).
+  - Top padding `pt-28 lg:pt-36`; subhead→stage gap `mt-20`.
+- Preview zoom: scale `0.72 → 1.06` (was `0.78 → 1.04`) with a `power1.inOut`
+  ease (was linear) so the growth accelerates and settles; stage
+  `180vh → 200vh`; the ScrollTrigger leaves a `12vh` hold at full size before
+  the card unpins. `transformOrigin: '50% 20%'` so the reduced card rests near
+  two-thirds down the fold instead of being pushed low by a centred transform.
+- Kept: the top-right GitHub / Log in header (no hero CTA row), the real
+  dashboard screenshot with the "SAMPLE PREVIEW" label, and a static full-size
+  preview on mobile and under `prefers-reduced-motion`.
+
+**Verification (actual, Playwright chromium):**
+- 1440x1000: preview 920px at rest → 1354px (scale 1.06) and holds; no overflow
+  (`scrollWidth 1440 == clientWidth 1440`); 0 console errors.
+- 1280x720: 863px → 1270px and holds; resting card top 480px (66.7% of the fold).
+- 1024x900: 678px → 996px and holds; no overflow; 0 console errors.
+- 390x844: preview static 348px, no zoom; document scrollWidth 390.
+- Reduced motion (1440x1000 and 390x844): static full-size, no zoom/transform.
+- `bun run lint` exit 0 (no warnings); `bun run build` exit 0; contrast script
+  passes (5.43 / 5.86 / 7.68 : 1).
+- Pre-existing and unchanged: at 390px `body.scrollWidth` reads 410 while the
+  entrance animation is still pending on the two Integrations cards (they start
+  translated 40px by `AnimatedContent`); it is clipped by `overflow-x: clip` and
+  settles to 390 (document `scrollWidth` stays 390 — no scrollable overflow).
+
 ## 2026-12-05 — Landing uses the dashboard font (Montserrat + DM Mono)
 
 **Status:** Applied, committing now.
