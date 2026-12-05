@@ -303,3 +303,16 @@ sticky works.
 reduced motion; no overflow/console errors; lint 0; build 0; contrast pass.
 
 **Remaining:** none.
+
+## 2026-12-05 — Preview scale range 60% -> 80%, hold
+
+**Agent role:** OpenCode (DeepSeek V4.1 Flash)
+
+**Task:** Adjust the scroll-scale behaviour: start at 60% and grow to 80%,
+then stop (no shrink).
+
+**Changes:** timelime scale 0.6 -> 0.8 only; stage 210vh -> 150vh.
+
+**Verification:** measured 0.6 at load (744px), 0.8 at scroll ~900 (992px), then
+constant; mobile/reduced-motion static; no overflow or console errors; lint 0;
+build 0; contrast pass.

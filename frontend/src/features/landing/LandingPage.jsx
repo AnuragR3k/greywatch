@@ -45,8 +45,8 @@ export function LandingPage({ onEnterDashboard }) {
   const previewRef = useRef(null)
 
   // Scroll-scrubbed scale on the dashboard preview. The preview pins under the
-  // top edge while it grows from 0.8 → 1.04, then shrinks to 0.88 before the
-  // next section takes over. Desktop only; reduced motion keeps it static.
+  // top edge while it grows from 60% to 80% of its size, then holds there.
+  // Desktop only; reduced motion keeps it static.
   useGSAP(
     () => {
       if (prefersReducedMotion()) return undefined
@@ -57,7 +57,7 @@ export function LandingPage({ onEnterDashboard }) {
         const el = previewRef.current
         if (!stage || !el) return undefined
 
-        gsap.set(el, { scale: 0.8, transformOrigin: '50% 50%' })
+        gsap.set(el, { scale: 0.6, transformOrigin: '50% 50%' })
         const tl = gsap.timeline({
           scrollTrigger: {
             trigger: stage,
@@ -66,11 +66,7 @@ export function LandingPage({ onEnterDashboard }) {
             scrub: 0.5,
           },
         })
-        tl.to(el, { scale: 1.04, ease: 'none', duration: 0.55 }).to(el, {
-          scale: 0.88,
-          ease: 'none',
-          duration: 0.45,
-        })
+        tl.to(el, { scale: 0.8, ease: 'none', duration: 1 })
 
         return () => gsap.set(el, { clearProps: 'transform' })
       })
@@ -142,7 +138,7 @@ export function LandingPage({ onEnterDashboard }) {
               Greywatch collects Linux authentication and network telemetry, applies detection rules,
               and gives you a fast, focused console to investigate and resolve alerts.
             </p>
-            <div ref={stageRef} className="relative mt-14 w-full motion-safe:lg:h-[210vh]">
+            <div ref={stageRef} className="relative mt-14 w-full motion-safe:lg:h-[150vh]">
               <div
                 ref={previewRef}
                 className="mx-auto w-full max-w-[1240px] origin-center will-change-transform motion-safe:lg:sticky motion-safe:lg:top-[6vh]"
