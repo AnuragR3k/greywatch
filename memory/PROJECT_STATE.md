@@ -1,5 +1,25 @@
 # Greywatch — Session Project State
 
+## 2026-12-05 — "Why Greywatch exists" statement section
+
+**Status:** Applied, committing now.
+
+- Replaced the four-card "A focused console for Linux detection and response."
+  block with a centred statement band matching the reference site's layout:
+  pill label "Why Greywatch exists", large centred headline
+  "Logs tell you what happened. Not why it matters.", and a centred paragraph.
+- Background is the standard page background (`#08080b`) — same as the
+  surrounding sections, no violet band.
+- Removed the now-unused `FEATURES` array, its icon imports, and
+  `SpotlightCard` import.
+
+**Verification (actual):**
+- 1440x900: headline 58px / 2 lines, body 21px; section 676px tall.
+- 1280x720: 58px / 2 lines, body 19.2px; no overflow.
+- 390x844: 32px / 3 lines, body 16px; no overflow.
+- 0 console errors; `bun run lint` 0; `bun run build` 0; contrast passes.
+
+
 ## 2026-12-05 — Landing hero + scroll-zoom matched to the Orchid reference
 
 **Status:** Applied, committing now.

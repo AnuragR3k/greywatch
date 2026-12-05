@@ -365,3 +365,17 @@ build 0; contrast pass.
 
 **Remaining:** none. Optional follow-up: lengthen the full-size hold further if
 desired (currently `12vh`).
+
+## 2026-12-05 — Replace feature cards with centred statement section
+
+**Agent role:** OpenCode (DeepSeek V4.1 Flash)
+
+**Task:** Match the reference's "Why Orchid Exists" band; user then asked for the
+same background as the other sections.
+
+**Changes:** `LandingPage.jsx` — removed `FEATURES` + four-card grid, added
+`#why` centred section (pill + headline + paragraph) on the standard page
+background; dropped unused icon/SpotlightCard imports.
+
+**Verification:** 58px/2-line headline at 1440 and 1280, 32px/3 lines at 390;
+no overflow or console errors; lint 0; build 0; contrast pass.

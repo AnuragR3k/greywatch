@@ -2,23 +2,15 @@
 // The embedded SOC preview is a clearly-labelled sample (see SocPreview.jsx).
 
 import { useRef } from 'react'
-import { ArrowRight, BookLock, Radar, ShieldCheck, Terminal } from 'lucide-react'
+import { ArrowRight } from 'lucide-react'
 import { GithubIcon } from '@/components/icons/GithubIcon'
 import { SmoothScroll } from '@/components/motion/SmoothScroll'
 import { AnimatedContent } from '@/components/motion/AnimatedContent'
-import { SpotlightCard } from '@/components/motion/SpotlightCard'
 import GradientASCII from '@/components/motion/GradientASCII'
 import { gsap, useGSAP, prefersReducedMotion } from '@/lib/motion/gsap'
 import { SocPreview } from './SocPreview'
 
 const GITHUB_URL = 'https://github.com/AnuragR3k/greywatch'
-
-const FEATURES = [
-  { icon: Terminal, title: 'Unified event pipeline', body: 'Journal, Suricata EVE, and HTTP-ingested logs are normalized into one queryable event stream with provenance.' },
-  { icon: ShieldCheck, title: 'Rule-based detection', body: 'SSH brute-force and Suricata IDS signatures raise investigated alerts with retained evidence — never duplicated endlessly.' },
-  { icon: BookLock, title: 'Triage and resolve', body: 'Review severity, rule, source, and raw evidence, then resolve alerts through the real API with confirmation.' },
-  { icon: Radar, title: 'Collector health', body: 'Journal and Suricata are reported independently — enabled, disabled, stale, or unavailable — never conflated.' },
-]
 
 const INTEGRATIONS = [
   {
@@ -160,28 +152,29 @@ export function LandingPage({ onEnterDashboard }) {
           </div>
         </section>
 
-        {/* Features */}
-        <section id="features" className="mx-auto max-w-[1360px] px-5 py-24 lg:px-10">
-          <AnimatedContent distance={30} duration={0.7} threshold={0.2}>
-            <h2 className="max-w-[640px] text-[clamp(26px,3.2vw,38px)] font-semibold leading-tight tracking-tight text-white">
-              A focused console for Linux detection and response.
-            </h2>
-          </AnimatedContent>
-          <AnimatedContent
-            className="mt-10 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
-            distance={50}
-            duration={0.7}
-            stagger={0.08}
-            threshold={0.15}
-          >
-            {FEATURES.map((f) => (
-              <SpotlightCard key={f.title} className="h-full p-5">
-                <f.icon size={18} className="text-accent" aria-hidden="true" />
-                <h3 className="mt-3 text-sm font-semibold text-text-primary">{f.title}</h3>
-                <p className="mt-2 text-xs leading-relaxed text-text-muted">{f.body}</p>
-              </SpotlightCard>
-            ))}
-          </AnimatedContent>
+        {/* Why Greywatch exists — a centred statement band, using the same
+            page background as the surrounding sections. */}
+        <section id="why" className="relative">
+          <div className="relative mx-auto flex max-w-[1100px] flex-col items-center px-5 py-28 text-center lg:px-10 lg:py-40">
+            <AnimatedContent distance={24} duration={0.6} threshold={0.25}>
+              <span className="inline-flex items-center rounded-full border border-accent/40 bg-accent/10 px-4 py-1.5 text-xs font-medium tracking-wide text-text-primary/90">
+                Why Greywatch exists
+              </span>
+            </AnimatedContent>
+            <AnimatedContent distance={30} duration={0.7} threshold={0.25}>
+              <h2 className="mt-8 max-w-[960px] text-[clamp(32px,4.6vw,58px)] font-medium leading-[1.1] tracking-tight text-white">
+                Logs tell you what happened. Not why it matters.
+              </h2>
+            </AnimatedContent>
+            <AnimatedContent distance={30} duration={0.7} threshold={0.25}>
+              <p className="mx-auto mt-8 max-w-[820px] text-[clamp(16px,1.5vw,21px)] leading-[1.6] text-text-primary/80">
+                Linux authentication and Suricata telemetry arrive as separate streams, in different
+                shapes, with no shared story. Greywatch normalizes them into one event model, runs
+                detection rules over the result, and keeps the evidence attached — so an alert is
+                something you can open, read, and resolve.
+              </p>
+            </AnimatedContent>
+          </div>
         </section>
 
         {/* Integrations */}
