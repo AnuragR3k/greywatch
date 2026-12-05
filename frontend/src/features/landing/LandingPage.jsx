@@ -2,12 +2,11 @@
 // The embedded SOC preview is a clearly-labelled sample (see SocPreview.jsx).
 
 import { useRef } from 'react'
-import { ArrowRight, BookLock, Radar, ShieldCheck, Terminal } from 'lucide-react'
+import { ArrowRight, BookLock, Database, KeyRound, Radar, ShieldCheck, Terminal } from 'lucide-react'
 import { GithubIcon } from '@/components/icons/GithubIcon'
 import { SmoothScroll } from '@/components/motion/SmoothScroll'
-import { AnimatedContent } from '@/components/motion/AnimatedContent'
 import GradientASCII from '@/components/motion/GradientASCII'
-import { gsap, useGSAP, prefersReducedMotion } from '@/lib/motion/gsap'
+import { gsap, useGSAP, prefersReducedMotion, ScrollTrigger } from '@/lib/motion/gsap'
 import { SocPreview } from './SocPreview'
 
 const GITHUB_URL = 'https://github.com/AnuragR3k/greywatch'
@@ -33,18 +32,45 @@ const STATEMENT_CARDS = [
     title: 'Collector health',
     body: 'Journal and Suricata are reported independently — enabled, disabled, stale, or unavailable — never conflated.',
   },
+  {
+    icon: KeyRound,
+    title: 'Revocable ingest keys',
+    body: 'Each agent posts events with its own gw_ key, scoped to ingestion and revocable without touching the dashboard login.',
+  },
+  {
+    icon: Database,
+    title: 'Single-host storage',
+    body: 'One SQLite database in WAL mode with a single writer — no external database to operate or secure.',
+  },
 ]
+
+// Horizontal placement of the six cards (desktop only). Vertical positions are
+// measured at runtime so a card never covers another one, whatever the card
+// height and viewport height turn out to be.
+const CARD_SIDES = [
+  'lg:left-[1%]',
+  'lg:right-[2%]',
+  'lg:left-[6%]',
+  'lg:right-[5%]',
+  'lg:left-[2%]',
+  'lg:right-[1%]',
+]
+
+// Preferred vertical position of each card, as a fraction of the stage height.
+// The runtime layout only pushes a card down when it would collide with the
+// one above it, so these stay the resting arrangement.
+const CARD_TOP_FRACTION = [0.02, 0.06, 0.34, 0.38, 0.66, 0.7]
 
 /** Translucent glass card used around the "why" statement. */
 function StatementCard({ icon: Icon, title, body, className = '' }) {
   return (
     <div
-      className={`flex flex-col rounded-[20px] border border-white/10 bg-[linear-gradient(180deg,rgba(139,92,246,0.13),rgba(255,255,255,0.03))] p-5 backdrop-blur-xl shadow-[0_24px_70px_-45px_rgba(124,58,237,0.9)] lg:min-h-[250px] ${className}`}
+      className={`flex flex-col rounded-[20px] border border-white/10 bg-[linear-gradient(180deg,rgba(139,92,246,0.13),rgba(255,255,255,0.03))] p-4 backdrop-blur-xl shadow-[0_24px_70px_-45px_rgba(124,58,237,0.9)] lg:w-full xl:p-5 ${className}`}
     >
       <span className="flex h-11 w-11 items-center justify-center rounded-full border border-accent/30 bg-accent/15 text-accent shadow-[0_0_26px_rgba(139,92,246,0.35)]">
         <Icon size={18} aria-hidden="true" />
       </span>
-      <div className="mt-auto pt-10">
+      <div className="mt-auto pt-6 xl:pt-8">
         <h3 className="text-[15px] font-medium text-white">{title}</h3>
         <p className="mt-2 text-[13px] leading-relaxed text-text-secondary">{body}</p>
       </div>
@@ -55,6 +81,9 @@ function StatementCard({ icon: Icon, title, body, className = '' }) {
 export function LandingPage({ onEnterDashboard }) {
   const stageRef = useRef(null)
   const previewRef = useRef(null)
+  const whyStageRef = useRef(null)
+  const whyTextRef = useRef(null)
+  const whyInnerRef = useRef(null)
 
   // Scroll-scrubbed scale on the dashboard preview, matching the reference
   // landing: the preview pins under the top edge and grows from 72% to 106% of
@@ -97,6 +126,113 @@ export function LandingPage({ onEnterDashboard }) {
       return () => mm.revert()
     },
     { scope: stageRef },
+  )
+
+  // "Why" stage: the statement stays put while the six cards drift upward at
+  // different speeds, then the statement itself lifts away at the end.
+  // Desktop only; reduced motion and narrower viewports keep the static grid.
+  useGSAP(
+    () => {
+      if (prefersReducedMotion()) return undefined
+
+      const mm = gsap.matchMedia()
+      mm.add('(min-width: 1024px)', () => {
+        const stage = whyStageRef.current
+        const text = whyTextRef.current
+        const inner = whyInnerRef.current
+        if (!stage || !text || !inner) return undefined
+
+        // Reveal the whole composition (statement + all six cards) as one unit
+        // so the text never arrives ahead of the boxes.
+        gsap.fromTo(
+          inner,
+          { autoAlpha: 0, y: 40 },
+          {
+            autoAlpha: 1,
+            y: 0,
+            duration: 0.7,
+            ease: 'power2.out',
+            scrollTrigger: { trigger: stage, start: 'top 70%', once: true },
+          },
+        )
+
+        const cards = gsap.utils.toArray('[data-why-card]', stage)
+        const columns = [[], []]
+        cards.forEach((card, i) => columns[i % 2].push(card))
+
+        // Place the cards in two columns. The scattered look comes from the
+        // horizontal offsets and the drift below; the vertical positions are
+        // measured so that no card ever covers the text of another one.
+        const layout = () => {
+          const height = inner.clientHeight || window.innerHeight
+          columns.forEach((column) => {
+            const heights = column.map((card) => card.offsetHeight)
+            const sum = heights.reduce((total, value) => total + value, 0)
+            const slack = height - 16 - sum
+
+            // Place the column with the preferred gap, then tighten it if the
+            // column does not fit the stage, and only pull the column up as a
+            // last resort.
+            const place = (gap) => {
+              let cursor = 0
+              column.forEach((card, k) => {
+                const index = cards.indexOf(card)
+                const cardHeight = heights[k]
+                let top = Math.round(CARD_TOP_FRACTION[index] * height)
+                if (top < cursor) top = cursor
+                card.style.top = `${top}px`
+                cursor = top + cardHeight + gap
+              })
+              return cursor - gap - (height - 8)
+            }
+
+            const preferred = Math.min(Math.round(height * 0.022), Math.floor(slack / (column.length - 1)))
+            let overflow = place(Math.max(10, preferred))
+            if (overflow > 0) overflow = place(8)
+            if (overflow > 0) {
+              column.forEach((card) => {
+                card.style.top = `${Math.round(Number.parseInt(card.style.top, 10) - overflow)}px`
+              })
+            }
+          })
+        }
+        layout()
+
+        // Card heights change once the webfont lands, so re-place them when
+        // they do.
+        const observer = new ResizeObserver(() => layout())
+        cards.forEach((card) => observer.observe(card))
+
+        const relayout = () => {
+          layout()
+          ScrollTrigger.refresh()
+        }
+        window.addEventListener('resize', relayout)
+
+        const tl = gsap.timeline({
+          scrollTrigger: {
+            trigger: stage,
+            start: 'top top',
+            end: 'bottom bottom',
+            scrub: 0.5,
+          },
+        })
+        cards.forEach((card, i) => {
+          const travel = (inner.clientHeight || window.innerHeight) * 0.45 + i * 22
+          tl.fromTo(card, { y: 0 }, { y: -travel, ease: 'none', duration: 1 }, 0)
+        })
+        tl.to(text, { y: -190, autoAlpha: 0, ease: 'power1.in', duration: 0.14 }, 0.86)
+
+        return () => {
+          window.removeEventListener('resize', relayout)
+          observer.disconnect()
+          gsap.set([inner, ...cards, text], { clearProps: 'transform,opacity,visibility' })
+        }
+      })
+
+      return () => mm.revert()
+    },
+    { scope: whyStageRef },
   )
 
   return (
@@ -172,40 +308,41 @@ export function LandingPage({ onEnterDashboard }) {
           </div>
         </section>
 
-        {/* Why Greywatch exists — centred statement with four translucent
-            cards staggered around it, on the page background. */}
+        {/* Why Greywatch exists — the statement holds still while six
+            translucent cards drift past it, then the statement lifts away. */}
         <section id="why" className="relative">
-          <div className="relative mx-auto max-w-[1500px] px-5 py-24 lg:px-10 lg:py-32">
-            <div className="flex flex-col gap-12 xl:grid xl:grid-cols-[1fr_minmax(0,640px)_1fr] xl:items-center xl:gap-6">
-              <div className="order-1 text-center xl:col-start-2 xl:row-start-1">
-                <AnimatedContent distance={24} duration={0.6} threshold={0.25}>
+          <div ref={whyStageRef} className="relative motion-safe:lg:h-[280vh]">
+            <div className="motion-safe:lg:sticky motion-safe:lg:top-0 motion-safe:lg:h-screen motion-safe:lg:overflow-hidden">
+              <div ref={whyInnerRef} className="relative mx-auto flex w-full max-w-[1500px] flex-col justify-center gap-12 px-5 py-24 lg:h-full lg:gap-0 lg:px-10 lg:py-0">
+                <div
+                  ref={whyTextRef}
+                  className="relative z-10 order-1 text-center"
+                >
                   <span className="inline-flex items-center rounded-full border border-accent/40 bg-accent/10 px-4 py-1.5 text-xs font-medium tracking-wide text-text-primary/90">
                     Why Greywatch exists
                   </span>
-                </AnimatedContent>
-                <AnimatedContent distance={30} duration={0.7} threshold={0.25}>
-                  <h2 className="mx-auto mt-8 max-w-[720px] text-[clamp(32px,4.2vw,54px)] font-medium leading-[1.1] tracking-tight text-white">
+                  <h2 className="mx-auto mt-8 max-w-[720px] text-[clamp(32px,4.2vw,54px)] font-medium leading-[1.1] tracking-tight text-white lg:max-w-[440px] xl:max-w-[560px]">
                     Logs tell you what happened. Not why it matters.
                   </h2>
-                </AnimatedContent>
-                <AnimatedContent distance={30} duration={0.7} threshold={0.25}>
-                  <p className="mx-auto mt-8 max-w-[640px] text-[clamp(16px,1.4vw,19px)] leading-[1.6] text-text-primary/80">
+                  <p className="mx-auto mt-8 max-w-[640px] text-[clamp(16px,1.4vw,19px)] leading-[1.6] text-text-primary/80 lg:max-w-[420px] xl:max-w-[520px]">
                     Linux authentication and Suricata telemetry arrive as separate streams, in
                     different shapes, with no shared story. Greywatch normalizes them into one event
                     model, runs detection rules over the result, and keeps the evidence attached — so
                     an alert is something you can open, read, and resolve.
                   </p>
-                </AnimatedContent>
-              </div>
+                </div>
 
-              <div className="order-2 grid grid-cols-1 gap-6 sm:grid-cols-2 xl:col-start-1 xl:row-start-1 xl:grid-cols-1">
-                <StatementCard {...STATEMENT_CARDS[0]} />
-                <StatementCard {...STATEMENT_CARDS[1]} className="xl:ml-8" />
-              </div>
-
-              <div className="order-3 grid grid-cols-1 gap-6 sm:grid-cols-2 xl:col-start-3 xl:row-start-1 xl:grid-cols-1">
-                <StatementCard {...STATEMENT_CARDS[2]} className="xl:mt-16" />
-                <StatementCard {...STATEMENT_CARDS[3]} className="xl:mr-8" />
+                <div className="order-2 grid grid-cols-1 gap-6 sm:grid-cols-2 motion-safe:lg:absolute motion-safe:lg:inset-0 motion-safe:lg:block">
+                  {STATEMENT_CARDS.map((card, i) => (
+                    <div
+                      key={card.title}
+                      data-why-card
+                      className={`will-change-transform motion-safe:lg:absolute motion-safe:lg:w-[230px] motion-safe:xl:w-[270px] ${CARD_SIDES[i]}`}
+                    >
+                      <StatementCard {...card} />
+                    </div>
+                  ))}
+                </div>
               </div>
             </div>
           </div>
