@@ -253,3 +253,20 @@ working tree clean except untracked `frontend/vite.demo.config.js` and
 `logo.svg`.
 
 **Remaining:** Confirm the GitHub Actions/deploy pipeline on the pushed commit.
+
+## 2026-12-05 — Landing: dashboard screenshot, security hero, purple ASCII background
+
+**Agent role:** OpenCode (DeepSeek V4.1 Flash)
+
+**Task:** Replace the mock SOC preview with a dashboard screenshot, adopt the
+"Someone is always trying the door" headline, and convert the green pixel
+background to purple.
+
+**Changes:** `SocPreview.jsx` rewritten to render
+`public/dashboard-preview.webp`; `LandingPage.jsx` headline + GradientASCII
+palette; `index.html` meta description.
+
+**Verification:** lint 0, build 0, contrast pass, no overflow at 1440/390,
+no console errors.
+
+**Remaining:** none.

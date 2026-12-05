@@ -1,5 +1,28 @@
 # Greywatch — Session Project State
 
+## 2026-12-05 — Landing page: real dashboard preview, new hero, purple backdrop
+
+**Status:** Applied, uncommitted at the time of writing (commit pending).
+
+- Replaced the hand-built green sample mock in `features/landing/SocPreview.jsx`
+  with a framed screenshot of the real dashboard on sample telemetry
+  (`frontend/public/dashboard-preview.webp`, 2880×2264, ~239 KB, captured from
+  the seeded demo at 2× DPR). The "SAMPLE PREVIEW / sample telemetry" caption is
+  kept; no live data is implied.
+- Hero headline is now "Someone is always trying the door. See when they do."
+  with the second sentence in the accent violet; page meta description updated
+  to match.
+- GradientASCII hero backdrop palette converted from green
+  (`#04140c/#0d3d2a/#10b981/#34d399/#a3e635`) to violet/fuchsia
+  (`#0b0518/#2e1065/#7c3aed/#a78bfa/#f0abfc`) to match the dashboard accent.
+
+**Verification (actual):**
+- `bun run lint` → 0; `bun run build` → 0; contrast script passes.
+- Playwright 1440×1000 and 390×844: headline wraps cleanly, no horizontal
+  overflow, no console errors.
+- Screenshot asset copied into `dist/`.
+
+
 ## 2026-12-05 — Dashboard typography: Montserrat + larger scale
 
 **Status:** Committed as `eaf5558` and pushed to `origin/main` on 2026-12-05

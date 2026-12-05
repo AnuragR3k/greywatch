@@ -46,7 +46,7 @@ export function LandingPage({ onEnterDashboard }) {
         <section id="top" className="gw-grid-bg relative overflow-hidden">
           <div className="pointer-events-none absolute inset-0" aria-hidden="true">
             <GradientASCII
-              colors={['#04140c', '#0d3d2a', '#10b981', '#34d399', '#a3e635']}
+              colors={['#0b0518', '#2e1065', '#7c3aed', '#a78bfa', '#f0abfc']}
               shape="horizon"
               characters=" =+xX0S8#@"
               cellSize={18}
@@ -69,8 +69,9 @@ export function LandingPage({ onEnterDashboard }) {
             <span className="inline-flex items-center gap-2 rounded-full border border-border-card bg-card/60 px-3 py-1 font-mono text-[11px] text-text-muted">
               Open-source · Linux · FastAPI + React
             </span>
-            <h1 className="mt-6 max-w-[860px] text-balance text-[clamp(38px,6vw,64px)] font-semibold leading-[1.04] tracking-tight text-white">
-              See the threats hiding in your logs.
+            <h1 className="mt-6 max-w-[880px] text-balance text-[clamp(38px,6vw,64px)] font-semibold leading-[1.04] tracking-tight text-white">
+              Someone is always trying the door.{' '}
+              <span className="text-accent">See when they do.</span>
             </h1>
             <p className="mt-5 max-w-[640px] text-[17px] leading-relaxed text-text-secondary">
               Greywatch collects Linux authentication and network telemetry, applies detection rules,
