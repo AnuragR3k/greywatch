@@ -222,27 +222,29 @@ export function LandingPage({ onEnterDashboard }) {
         // The cards hold back until the statement has had the stage to
         // itself, then come in from below the fold: each one starts under the
         // bottom edge of the screen and rises up into its resting spot while
-        // fading in, one after another. Once a card has landed it keeps
-        // drifting upward, and finally the statement lifts away.
+        // fading in. The arrivals are strictly sequential — a card finishes
+        // entering before the next one starts — so they read as one after
+        // another rather than as a single group appearing.
         //
         // The entrance animates the card body, the drift animates the card
         // wrapper. Splitting them across two elements keeps one property from
         // being driven by two tweens at once.
         const fold = inner.clientHeight || window.innerHeight
         const base = (inner.clientHeight || window.innerHeight) * 0.45
-        const ENTER_AT = 0.15
-        const ENTER_DUR = 0.25
-        const STEP = 0.03
+        const ENTER_AT = 0.12
+        const ENTER_DUR = 0.06
+        // Greater than ENTER_DUR, so each card lands before the next lifts.
+        const STEP = 0.065
 
         cards.forEach((card, i) => {
-          // Every card drifts up by the same distance, so the scatter keeps
-          // its shape for the whole scroll and the collision resolution above
-          // stays valid at every step. Any difference in travel would let one
-          // card creep onto the copy of another as the section scrolls.
+          // Every card drifts up by the same distance, and they all start at
+          // the same moment, so the scatter keeps its shape for the whole
+          // scroll and the collision resolution above stays valid at every
+          // step. Any difference in travel would let one card creep onto the
+          // copy of another as the section scrolls.
           const travel = base
 
           const enterAt = ENTER_AT + i * STEP
-          const driftAt = enterAt + ENTER_DUR
 
           // Rise into place from a full screen below the resting spot, so the
           // card is clipped by the bottom edge of the stage while it travels.
@@ -253,7 +255,7 @@ export function LandingPage({ onEnterDashboard }) {
             enterAt,
           )
           // Then keep drifting upward for the rest of the stage.
-          tl.fromTo(card, { y: 0 }, { y: -travel, ease: 'none', duration: 1 - driftAt }, driftAt)
+          tl.fromTo(card, { y: 0 }, { y: -travel, ease: 'none', duration: 1 - ENTER_AT }, ENTER_AT)
         })
         tl.to(text, { y: -190, autoAlpha: 0, ease: 'power1.in', duration: 0.14 }, 0.86)
 

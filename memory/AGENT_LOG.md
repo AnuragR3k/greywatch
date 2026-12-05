@@ -595,3 +595,11 @@ the centred statement). Reduced motion static; mobile single column. lint 0,
 build 0, contrast pass.
 
 **Committed:** yes — see below. Not pushed yet at the time of writing.
+
+## 2026-12-05 — Agent — Greywatch landing: strictly sequential card arrivals (resume)
+- Task: resume the Greywatch landing "#why" work; the user reported all six cards arriving at the same time and wanted them one after another while scrolling.
+- Cause: the entrances were staggered by `STEP = 0.03` while each entrance lasted `ENTER_DUR = 0.25`, so the six overlapped almost completely and read as one group appearing.
+- Fix: `STEP` 0.03 -> 0.065 and `ENTER_DUR` 0.25 -> 0.06 (step now exceeds duration, so a card lands before the next lifts); `ENTER_AT` 0.15 -> 0.12; the drift now starts at `ENTER_AT` for every card instead of each card's own `enterAt + ENTER_DUR`, so all cards share one scroll offset and the scatter keeps its shape (keeps the collision resolution valid).
+- Files changed: `frontend/src/features/landing/LandingPage.jsx`, project memory.
+- Verification: Playwright/chromium via `~/.proto/tools/bun/1.3.11/bun` at 1440x900 and 1280x720, sweeping the entrance window in 0.02 steps — exactly one card mid-flight at any moment, visible count climbing 1 -> 2 -> 3 -> 4 -> 5 -> 6 (opacities [1,0.58,0,0,0,0] -> [1,1,0.42,0,0,0] -> ...); card-card copy coverage 0 at every stop; no horizontal overflow; 0 console/page errors; reduced motion static; mobile single column; lint 0, build 0, contrast pass.
+- Committed: yes — see below. Not pushed yet at the time of writing.

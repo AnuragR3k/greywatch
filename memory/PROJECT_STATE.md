@@ -1,5 +1,29 @@
 # Greywatch — Session Project State
 
+## 2026-12-05 — Landing "why" section: strictly sequential card arrivals
+
+**Status:** Applied, committing.
+
+The card entrances were staggered by `STEP = 0.03` while each entrance lasted
+`ENTER_DUR = 0.25`, so six cards overlapped almost completely and read as one
+group appearing at once.
+
+- `STEP` is now `0.065` and `ENTER_DUR` `0.06` — the step is **greater than**
+  the duration, so a card finishes entering before the next one starts.
+- `ENTER_AT` moved `0.15 → 0.12`.
+- The drift now starts at `ENTER_AT` for every card (previously each card
+  started drifting at its own `enterAt + ENTER_DUR`). A shared start keeps
+  every card at the same scroll offset, so the scatter holds its shape and the
+  collision resolution stays valid.
+
+**Verification (actual):** at 1440x900 and 1280x720, sweeping the entrance
+window in 0.02 steps, exactly one card is mid-flight at any moment and the
+visible count climbs 1 → 2 → 3 → 4 → 5 → 6 (card opacities
+`[1,0.58,0,0,0,0]` → `[1,1,0.42,0,0,0]` → …). Card-card copy coverage 0 at
+every stop; no horizontal overflow; 0 console/page errors; `bun run lint` 0,
+`bun run build` 0, contrast pass.
+
+
 ## 2026-12-05 — Landing "why" section: cards scattered in the middle, in front
 
 **Status:** Applied, committing.
