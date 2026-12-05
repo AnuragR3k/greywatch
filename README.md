@@ -12,7 +12,8 @@ Greywatch is single-operator, self-hosted software for a single host. It runs on
 - **Agent ingestion:** per-agent ingest keys (`gw_...`), revocable and rotatable, restricted to `POST /api/v1/events/ingest`.
 - **Backend network:** bound to loopback only; TLS is terminated at Caddy.
 
-![Greywatch dashboard](docs/images/dashboard.png)
+![Greywatch dashboard](<img width="1919" height="960" alt="image" src="https://github.com/user-attachments/assets/5500c174-bcee-47cd-b401-4c1589a884bb" />
+)
 
 > The screenshot above must be captured from a running instance before announce. Agent 4 will handle the actual image work.
 
