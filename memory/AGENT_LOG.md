@@ -286,3 +286,20 @@ anchor to `#/dashboard`; noted the unlayered button reset issue in memory.
 navigates to `#/dashboard`, computed button style violet (#a78bfa) with dark text.
 
 **Remaining:** user has asked for a push after every change.
+
+## 2026-12-05 — Scroll-scale dashboard preview (grow then shrink)
+
+**Agent role:** OpenCode (DeepSeek V4.1 Flash)
+
+**Task:** Match the reference video: the dashboard preview enlarges while
+scrolling, then shrinks back.
+
+**Changes:** GSAP ScrollTrigger timeline on a 210vh sticky stage (desktop,
+motion-safe): 0.8 → 1.04 → 0.88. Raised preview width to 1240.
+`html/body` overflow-x hidden → clip and removed the hero's overflow-hidden so
+sticky works.
+
+**Verification:** measured scale/top at 1440 and 1024; static on mobile and
+reduced motion; no overflow/console errors; lint 0; build 0; contrast pass.
+
+**Remaining:** none.

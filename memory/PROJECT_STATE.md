@@ -1,5 +1,31 @@
 # Greywatch — Session Project State
 
+## 2026-12-05 — Scroll-scrubbed dashboard preview (grow then shrink)
+
+**Status:** Applied, uncommitted at the time of writing.
+
+- Landing preview now pins below the top edge on desktop (>=1024px, motion-safe)
+  and is scrubbed by ScrollTrigger against a 210vh stage: scale 0.8 → 1.04 over
+  the first 55% of the pinned range, then 1.04 → 0.88 over the rest. Mobile and
+  reduced-motion keep the static, full-size card.
+- Preview max width raised 1160 → 1240 so the growth phase reads as near
+  full-bleed at 1440.
+- `html, body` changed from `overflow-x: hidden` to `overflow-x: clip`: the
+  hidden value made the body a scroll container and silently broke
+  `position: sticky` for descendants. Clip keeps horizontal overflow contained.
+- Hero section no longer uses `overflow-hidden` (it also breaks sticky); the
+  absolute ASCII background wrapper carries `overflow-hidden` instead.
+
+**Verification (actual):**
+- 1440x1000: pinned top ~58px; scale 0.8 at load → 1.004 at scroll 900 →
+  0.88 at 1500, unpins ~1600.
+- 1024x900: sticky + scale work, no horizontal overflow.
+- 390x844: static preview, no transform, no overflow.
+- Reduced motion: static (motion-safe variants off).
+- Dashboard routes at 1024 and 1440: no document overflow, no console errors.
+- `bun run lint` → 0; `bun run build` → 0; contrast script passes.
+
+
 ## 2026-12-05 — Landing page: real dashboard preview, new hero, purple backdrop
 
 **Status:** Applied, uncommitted at the time of writing (commit pending).

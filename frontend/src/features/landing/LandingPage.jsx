@@ -1,12 +1,14 @@
 // Marketing landing page. Expressive where the dashboard is restrained.
 // The embedded SOC preview is a clearly-labelled sample (see SocPreview.jsx).
 
+import { useRef } from 'react'
 import { ArrowRight, BookLock, Radar, ShieldCheck, Terminal } from 'lucide-react'
 import { GithubIcon } from '@/components/icons/GithubIcon'
 import { SmoothScroll } from '@/components/motion/SmoothScroll'
 import { AnimatedContent } from '@/components/motion/AnimatedContent'
 import { SpotlightCard } from '@/components/motion/SpotlightCard'
 import GradientASCII from '@/components/motion/GradientASCII'
+import { gsap, useGSAP, prefersReducedMotion } from '@/lib/motion/gsap'
 import { SocPreview } from './SocPreview'
 
 const GITHUB_URL = 'https://github.com/AnuragR3k/greywatch'
@@ -39,12 +41,51 @@ const WORKFLOW = [
 ]
 
 export function LandingPage({ onEnterDashboard }) {
+  const stageRef = useRef(null)
+  const previewRef = useRef(null)
+
+  // Scroll-scrubbed scale on the dashboard preview. The preview pins under the
+  // top edge while it grows from 0.8 → 1.04, then shrinks to 0.88 before the
+  // next section takes over. Desktop only; reduced motion keeps it static.
+  useGSAP(
+    () => {
+      if (prefersReducedMotion()) return undefined
+
+      const mm = gsap.matchMedia()
+      mm.add('(min-width: 1024px)', () => {
+        const stage = stageRef.current
+        const el = previewRef.current
+        if (!stage || !el) return undefined
+
+        gsap.set(el, { scale: 0.8, transformOrigin: '50% 50%' })
+        const tl = gsap.timeline({
+          scrollTrigger: {
+            trigger: stage,
+            start: 'top top',
+            end: 'bottom bottom',
+            scrub: 0.5,
+          },
+        })
+        tl.to(el, { scale: 1.04, ease: 'none', duration: 0.55 }).to(el, {
+          scale: 0.88,
+          ease: 'none',
+          duration: 0.45,
+        })
+
+        return () => gsap.set(el, { clearProps: 'transform' })
+      })
+
+      return () => mm.revert()
+    },
+    { scope: stageRef },
+  )
+
   return (
     <SmoothScroll>
       <div className="min-h-screen bg-background text-text-primary">
         {/* Hero */}
-        <section id="top" className="gw-grid-bg relative overflow-hidden">
-          <div className="pointer-events-none absolute inset-0" aria-hidden="true">
+        <section id="top" className="gw-grid-bg relative">
+          <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
             <GradientASCII
               colors={['#0b0518', '#2e1065', '#7c3aed', '#a78bfa', '#f0abfc']}
               shape="horizon"
@@ -101,8 +142,13 @@ export function LandingPage({ onEnterDashboard }) {
               Greywatch collects Linux authentication and network telemetry, applies detection rules,
               and gives you a fast, focused console to investigate and resolve alerts.
             </p>
-            <div className="mt-14 w-full max-w-[1160px]">
-              <SocPreview />
+            <div ref={stageRef} className="relative mt-14 w-full motion-safe:lg:h-[210vh]">
+              <div
+                ref={previewRef}
+                className="mx-auto w-full max-w-[1240px] origin-center will-change-transform motion-safe:lg:sticky motion-safe:lg:top-[6vh]"
+              >
+                <SocPreview />
+              </div>
             </div>
           </div>
         </section>
