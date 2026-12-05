@@ -235,3 +235,21 @@ state width to accommodate the larger type.
 on the right filters. Montserrat confirmed loaded in Playwright.
 
 **Remaining:** visual sign-off from the user; no commit made.
+
+## 2026-12-05 — Commit and push dashboard redesign to main
+
+**Agent role:** OpenCode (DeepSeek V4.1 Flash)
+
+**Task:** Integrate the dashboard redesign + typography into `main` and push
+under the repository owner's identity.
+
+**Changes:** Fast-forwarded local `main` to `origin/main` (README-only commits),
+staged all frontend/memory changes except the temporary demo Vite config,
+committed as `eaf5558` with author `AnuragR3k <anuragrag9890@gmail.com>`, and
+pushed `2fa999e..eaf5558` to `origin/main`.
+
+**Verification:** `git ls-remote origin refs/heads/main` returns `eaf5558`;
+working tree clean except untracked `frontend/vite.demo.config.js` and
+`logo.svg`.
+
+**Remaining:** Confirm the GitHub Actions/deploy pipeline on the pushed commit.

@@ -2,8 +2,9 @@
 
 ## 2026-12-05 — Dashboard typography: Montserrat + larger scale
 
-**Status:** Applied, uncommitted. Lint/build/contrast pass; verified against the
-fake-data demo stack.
+**Status:** Committed as `eaf5558` and pushed to `origin/main` on 2026-12-05
+(commit author `AnuragR3k <anuragrag9890@gmail.com>`). Lint/build/contrast pass;
+verified against the fake-data demo stack.
 
 - Dashboard sans face is now **Montserrat** (Google Fonts, weights 300–700);
   `.gw-app` token updated and the Inter Tight fallback retained. The landing
@@ -34,8 +35,9 @@ real backend on :8000 and main Vite on :5173 untouched.
 
 ## 2026-12-05 — Dashboard redesign handoff applied
 
-**Status:** Applied to the worktree, uncommitted. Frontend lint/build/contrast
-pass; runtime verified with a seeded temporary database.
+**Status:** Applied; shipped in `eaf5558` together with the typography update.
+Frontend lint/build/contrast pass; runtime verified with a seeded temporary
+database.
 
 - Applied all 35 files from `/home/ry3k/Downloads/greywatch-dashboard-handoff/files/`
   (dark graphite/violet top-nav dashboard, DM Sans/DM Mono scoped to `.gw-app`).
