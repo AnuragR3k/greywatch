@@ -1,5 +1,19 @@
 # Greywatch — Session Project State
 
+## 2026-12-05 — Landing lower sections on a uniform black background
+
+**Status:** Applied, committing now.
+
+- Removed the `bg-[#0c1014]` band and `border-y` from the Integrations section and
+  the `bg-[#0c1014]` band from the footer, so every section below the hero sits
+  on the page background (`#08080b`). Card surfaces keep their own `bg-card`.
+
+**Verification (actual):**
+- Computed backgrounds: body `rgb(8,8,11)`; `#why`, `#integrations`,
+  `#architecture`, `footer` all transparent → black.
+- No horizontal overflow at 1440; 0 console errors; lint 0; build 0; contrast pass.
+
+
 ## 2026-12-05 — "Why Greywatch exists" statement section
 
 **Status:** Applied, committing now.

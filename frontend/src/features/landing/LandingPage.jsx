@@ -178,7 +178,7 @@ export function LandingPage({ onEnterDashboard }) {
         </section>
 
         {/* Integrations */}
-        <section id="integrations" className="border-y border-border-card bg-[#0c1014]">
+        <section id="integrations">
           <div className="mx-auto grid max-w-[1360px] grid-cols-1 gap-10 px-5 py-24 lg:grid-cols-2 lg:px-10">
             <AnimatedContent distance={30} duration={0.7} threshold={0.2}>
               <h2 className="text-[clamp(26px,3.2vw,38px)] font-semibold leading-tight tracking-tight text-white">
@@ -231,7 +231,7 @@ export function LandingPage({ onEnterDashboard }) {
         </section>
 
         {/* Footer */}
-        <footer className="border-t border-border-card bg-[#0c1014]">
+        <footer className="border-t border-border-card">
           <div className="mx-auto flex max-w-[1360px] flex-col items-start justify-between gap-6 px-5 py-12 sm:flex-row sm:items-center lg:px-10">
             <div>
               <div className="flex items-center gap-2.5">

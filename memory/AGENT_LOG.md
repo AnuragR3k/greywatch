@@ -379,3 +379,15 @@ background; dropped unused icon/SpotlightCard imports.
 
 **Verification:** 58px/2-line headline at 1440 and 1280, 32px/3 lines at 390;
 no overflow or console errors; lint 0; build 0; contrast pass.
+
+## 2026-12-05 — Uniform black background for lower landing sections
+
+**Agent role:** OpenCode (DeepSeek V4.1 Flash)
+
+**Task:** Drop the lighter `#0c1014` bands; keep only the black page background.
+
+**Changes:** Integrations and footer no longer set a background (or the
+Integrations `border-y`).
+
+**Verification:** all lower sections compute to transparent over body
+`rgb(8,8,11)`; no overflow/console errors; lint 0; build 0; contrast pass.
