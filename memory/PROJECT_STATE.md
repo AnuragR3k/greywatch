@@ -1,5 +1,26 @@
 # Greywatch — Session Project State
 
+## 2026-12-05 — Four translucent statement cards
+
+**Status:** Applied, committing now.
+
+- Restored the four capability cards as translucent violet-glass panels around
+  the "Why Greywatch exists" statement (icon badge top, title + body bottom,
+  `border-white/10`, violet gradient fill, backdrop blur).
+- Layout: at >=1280px a 3-column grid with two staggered cards either side of
+  the centred statement; below that the statement first and the cards in a
+  2-column (>=640px) / 1-column grid.
+- Copy/icon set is the earlier accurate feature list (pipeline, detection,
+  triage/resolve, collector health) — no new capability claims.
+
+**Verification (actual):**
+- 1440: section 844px, cards 336px wide, 3-column layout.
+- 1280: cards 256px, 3-column layout.
+- 1024: statement on top, 2x2 cards (460px wide).
+- 390: statement then single-column cards (350px).
+- No overflow at any size; 0 console errors; lint 0; build 0; contrast pass.
+
+
 ## 2026-12-05 — Removed "How it works" section
 
 **Status:** Applied, committing now.

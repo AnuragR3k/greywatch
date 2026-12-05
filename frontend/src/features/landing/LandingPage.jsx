@@ -2,7 +2,7 @@
 // The embedded SOC preview is a clearly-labelled sample (see SocPreview.jsx).
 
 import { useRef } from 'react'
-import { ArrowRight } from 'lucide-react'
+import { ArrowRight, BookLock, Radar, ShieldCheck, Terminal } from 'lucide-react'
 import { GithubIcon } from '@/components/icons/GithubIcon'
 import { SmoothScroll } from '@/components/motion/SmoothScroll'
 import { AnimatedContent } from '@/components/motion/AnimatedContent'
@@ -11,6 +11,46 @@ import { gsap, useGSAP, prefersReducedMotion } from '@/lib/motion/gsap'
 import { SocPreview } from './SocPreview'
 
 const GITHUB_URL = 'https://github.com/AnuragR3k/greywatch'
+
+const STATEMENT_CARDS = [
+  {
+    icon: Terminal,
+    title: 'Unified event pipeline',
+    body: 'Journal, Suricata EVE, and HTTP-ingested logs are normalized into one queryable event stream with provenance.',
+  },
+  {
+    icon: ShieldCheck,
+    title: 'Rule-based detection',
+    body: 'SSH brute-force and Suricata IDS signatures raise investigated alerts with retained evidence — never duplicated endlessly.',
+  },
+  {
+    icon: BookLock,
+    title: 'Triage and resolve',
+    body: 'Review severity, rule, source, and raw evidence, then resolve alerts through the real API with confirmation.',
+  },
+  {
+    icon: Radar,
+    title: 'Collector health',
+    body: 'Journal and Suricata are reported independently — enabled, disabled, stale, or unavailable — never conflated.',
+  },
+]
+
+/** Translucent glass card used around the "why" statement. */
+function StatementCard({ icon: Icon, title, body, className = '' }) {
+  return (
+    <div
+      className={`flex flex-col rounded-[20px] border border-white/10 bg-[linear-gradient(180deg,rgba(139,92,246,0.13),rgba(255,255,255,0.03))] p-5 backdrop-blur-xl shadow-[0_24px_70px_-45px_rgba(124,58,237,0.9)] lg:min-h-[250px] ${className}`}
+    >
+      <span className="flex h-11 w-11 items-center justify-center rounded-full border border-accent/30 bg-accent/15 text-accent shadow-[0_0_26px_rgba(139,92,246,0.35)]">
+        <Icon size={18} aria-hidden="true" />
+      </span>
+      <div className="mt-auto pt-10">
+        <h3 className="text-[15px] font-medium text-white">{title}</h3>
+        <p className="mt-2 text-[13px] leading-relaxed text-text-secondary">{body}</p>
+      </div>
+    </div>
+  )
+}
 
 export function LandingPage({ onEnterDashboard }) {
   const stageRef = useRef(null)
@@ -132,28 +172,42 @@ export function LandingPage({ onEnterDashboard }) {
           </div>
         </section>
 
-        {/* Why Greywatch exists — a centred statement band, using the same
-            page background as the surrounding sections. */}
+        {/* Why Greywatch exists — centred statement with four translucent
+            cards staggered around it, on the page background. */}
         <section id="why" className="relative">
-          <div className="relative mx-auto flex max-w-[1100px] flex-col items-center px-5 py-28 text-center lg:px-10 lg:py-40">
-            <AnimatedContent distance={24} duration={0.6} threshold={0.25}>
-              <span className="inline-flex items-center rounded-full border border-accent/40 bg-accent/10 px-4 py-1.5 text-xs font-medium tracking-wide text-text-primary/90">
-                Why Greywatch exists
-              </span>
-            </AnimatedContent>
-            <AnimatedContent distance={30} duration={0.7} threshold={0.25}>
-              <h2 className="mt-8 max-w-[960px] text-[clamp(32px,4.6vw,58px)] font-medium leading-[1.1] tracking-tight text-white">
-                Logs tell you what happened. Not why it matters.
-              </h2>
-            </AnimatedContent>
-            <AnimatedContent distance={30} duration={0.7} threshold={0.25}>
-              <p className="mx-auto mt-8 max-w-[820px] text-[clamp(16px,1.5vw,21px)] leading-[1.6] text-text-primary/80">
-                Linux authentication and Suricata telemetry arrive as separate streams, in different
-                shapes, with no shared story. Greywatch normalizes them into one event model, runs
-                detection rules over the result, and keeps the evidence attached — so an alert is
-                something you can open, read, and resolve.
-              </p>
-            </AnimatedContent>
+          <div className="relative mx-auto max-w-[1500px] px-5 py-24 lg:px-10 lg:py-32">
+            <div className="flex flex-col gap-12 xl:grid xl:grid-cols-[1fr_minmax(0,640px)_1fr] xl:items-center xl:gap-6">
+              <div className="order-1 text-center xl:col-start-2 xl:row-start-1">
+                <AnimatedContent distance={24} duration={0.6} threshold={0.25}>
+                  <span className="inline-flex items-center rounded-full border border-accent/40 bg-accent/10 px-4 py-1.5 text-xs font-medium tracking-wide text-text-primary/90">
+                    Why Greywatch exists
+                  </span>
+                </AnimatedContent>
+                <AnimatedContent distance={30} duration={0.7} threshold={0.25}>
+                  <h2 className="mx-auto mt-8 max-w-[720px] text-[clamp(32px,4.2vw,54px)] font-medium leading-[1.1] tracking-tight text-white">
+                    Logs tell you what happened. Not why it matters.
+                  </h2>
+                </AnimatedContent>
+                <AnimatedContent distance={30} duration={0.7} threshold={0.25}>
+                  <p className="mx-auto mt-8 max-w-[640px] text-[clamp(16px,1.4vw,19px)] leading-[1.6] text-text-primary/80">
+                    Linux authentication and Suricata telemetry arrive as separate streams, in
+                    different shapes, with no shared story. Greywatch normalizes them into one event
+                    model, runs detection rules over the result, and keeps the evidence attached — so
+                    an alert is something you can open, read, and resolve.
+                  </p>
+                </AnimatedContent>
+              </div>
+
+              <div className="order-2 grid grid-cols-1 gap-6 sm:grid-cols-2 xl:col-start-1 xl:row-start-1 xl:grid-cols-1">
+                <StatementCard {...STATEMENT_CARDS[0]} />
+                <StatementCard {...STATEMENT_CARDS[1]} className="xl:ml-8" />
+              </div>
+
+              <div className="order-3 grid grid-cols-1 gap-6 sm:grid-cols-2 xl:col-start-3 xl:row-start-1 xl:grid-cols-1">
+                <StatementCard {...STATEMENT_CARDS[2]} className="xl:mt-16" />
+                <StatementCard {...STATEMENT_CARDS[3]} className="xl:mr-8" />
+              </div>
+            </div>
           </div>
         </section>
 

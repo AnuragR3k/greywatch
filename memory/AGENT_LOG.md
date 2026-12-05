@@ -414,3 +414,16 @@ lint 0; build 0; contrast pass.
 
 **Verification:** sections are top/why only; text absent; no console
 errors/overflow; lint 0; build 0; contrast pass.
+
+## 2026-12-05 — Four translucent cards around the statement
+
+**Agent role:** OpenCode (DeepSeek V4.1 Flash)
+
+**Task:** Add 4 transparent cards like the reference image around the "Why
+Greywatch exists" statement.
+
+**Changes:** `LandingPage.jsx` — `STATEMENT_CARDS` + `StatementCard` (glass
+panel, violet icon pill), 3-column staggered layout at xl, 2-up/1-up below.
+
+**Verification:** 1440/1280 side layout, 1024 2x2, 390 stacked; no overflow or
+console errors; lint 0; build 0; contrast pass.
