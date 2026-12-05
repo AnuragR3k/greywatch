@@ -329,3 +329,18 @@ pinned range (start at 6vh, end += stage - card - offset); stage 150vh -> 180vh.
 **Verification:** 967px wide at load, 1290px at full scale, constant after;
 mobile/reduced-motion static; no overflow/console errors; lint 0; build 0;
 contrast pass.
+
+## 2026-12-05 — Landing font aligned to dashboard
+
+**Agent role:** OpenCode (DeepSeek V4.1 Flash)
+
+**Task:** Use the dashboard font on the hero/landing.
+
+**Changes:** `--font-sans` -> Montserrat, `--font-mono` -> DM Mono in
+`frontend/src/styles/index.css`; dropped the duplicate Inter Tight font link in
+`frontend/index.html`.
+
+**Verification:** font loaded and applied at 1440/1920/1024/390; no console
+errors or overflow; lint 0; build 0; contrast pass.
+
+**Remaining:** none.

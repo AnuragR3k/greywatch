@@ -1,5 +1,21 @@
 # Greywatch — Session Project State
 
+## 2026-12-05 — Landing uses the dashboard font (Montserrat + DM Mono)
+
+**Status:** Applied, committing now.
+
+- Global `--font-sans` is now `Montserrat` (with `Inter Tight` kept as fallback)
+  and `--font-mono` is `DM Mono`, matching the dashboard theme exactly.
+- Removed the now-redundant `Inter Tight` Google Fonts request from
+  `frontend/index.html`.
+
+**Verification (actual):**
+- `document.fonts.check('16px Montserrat')` true; body/h1 computed family
+  resolves to Montserrat at 1440/1920/1024/390.
+- No console errors, no horizontal overflow at any of those sizes.
+- `bun run lint` 0; `bun run build` 0; contrast script passes.
+
+
 ## 2026-12-05 — Scroll-scrubbed dashboard preview (grow then shrink)
 
 **Status:** Applied, uncommitted at the time of writing.
