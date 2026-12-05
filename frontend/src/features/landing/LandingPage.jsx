@@ -142,23 +142,29 @@ export function LandingPage({ onEnterDashboard }) {
         const inner = whyInnerRef.current
         if (!stage || !text || !inner) return undefined
 
-        // Reveal the whole composition (statement + all six cards) as one unit
-        // so the text never arrives ahead of the boxes.
+        // The statement arrives first, on its own, so the headline is read
+        // before anything competes with it. It fades in where it sits — the
+        // text never shifts position.
         gsap.fromTo(
-          inner,
-          { autoAlpha: 0, y: 40 },
+          text,
+          { autoAlpha: 0 },
           {
             autoAlpha: 1,
-            y: 0,
             duration: 0.7,
             ease: 'power2.out',
-            scrollTrigger: { trigger: stage, start: 'top 70%', once: true },
+            scrollTrigger: { trigger: stage, start: 'top top', once: true },
           },
         )
 
         const cards = gsap.utils.toArray('[data-why-card]', stage)
         const columns = [[], []]
         cards.forEach((card, i) => columns[i % 2].push(card))
+
+        // The visible card is the inner element; the wrapper is the positioned
+        // box that the layout measures. The entrance animates the inner one
+        // and the drift animates the wrapper, so no two tweens ever drive the
+        // same property of the same element.
+        const cardBodies = cards.map((card) => card.firstElementChild)
 
         // Place the cards in two columns. The scattered look comes from the
         // horizontal offsets and the drift below; the vertical positions are
@@ -217,16 +223,52 @@ export function LandingPage({ onEnterDashboard }) {
             scrub: 0.5,
           },
         })
+        // The cards hold back until the statement has had the stage to
+        // itself, then come in from below the fold: each one starts under the
+        // bottom edge of the screen and rises up into its resting spot while
+        // fading in, one after another. Once a card has landed it keeps
+        // drifting upward, and finally the statement lifts away.
+        //
+        // The entrance animates the card body, the drift animates the card
+        // wrapper. Splitting them across two elements keeps one property from
+        // being driven by two tweens at once.
+        const fold = inner.clientHeight || window.innerHeight
+        const base = (inner.clientHeight || window.innerHeight) * 0.45
+        const ENTER_AT = 0.15
+        const ENTER_DUR = 0.25
+        const STEP = 0.03
+
         cards.forEach((card, i) => {
-          const travel = (inner.clientHeight || window.innerHeight) * 0.45 + i * 22
-          tl.fromTo(card, { y: 0 }, { y: -travel, ease: 'none', duration: 1 }, 0)
+          const column = columns.findIndex((c) => c.includes(card))
+          const row = columns[column].indexOf(card)
+          // Drift distance per card. Cards that share a column must not
+          // converge as they rise, or the lower one climbs over the copy of
+          // the card above it — so within a column the upper card travels
+          // further and the gap only ever widens. The two columns differ
+          // slightly so the stack still reads as layered rather than as one
+          // rigid block.
+          const travel = base + (columns[column].length - 1 - row) * 16 + (column === 0 ? 18 : -18)
+
+          const enterAt = ENTER_AT + i * STEP
+          const driftAt = enterAt + ENTER_DUR
+
+          // Rise into place from a full screen below the resting spot, so the
+          // card is clipped by the bottom edge of the stage while it travels.
+          tl.fromTo(
+            card.firstElementChild,
+            { autoAlpha: 0, y: fold + 120 },
+            { autoAlpha: 1, y: 0, duration: ENTER_DUR, ease: 'power2.out', immediateRender: true },
+            enterAt,
+          )
+          // Then keep drifting upward for the rest of the stage.
+          tl.fromTo(card, { y: 0 }, { y: -travel, ease: 'none', duration: 1 - driftAt }, driftAt)
         })
         tl.to(text, { y: -190, autoAlpha: 0, ease: 'power1.in', duration: 0.14 }, 0.86)
 
         return () => {
           window.removeEventListener('resize', relayout)
           observer.disconnect()
-          gsap.set([inner, ...cards, text], { clearProps: 'transform,opacity,visibility' })
+          gsap.set([inner, ...cards, ...cardBodies, text], { clearProps: 'transform,opacity,visibility' })
         }
       })
 

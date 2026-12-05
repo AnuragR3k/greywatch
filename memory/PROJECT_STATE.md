@@ -1,5 +1,125 @@
 # Greywatch — Session Project State
 
+## 2026-12-05 — Landing "why" section: sequenced arrival
+
+**Status:** Applied, committing.
+
+The user asked for three specific behaviours, each replacing what the previous
+session had implemented:
+
+1. **The statement comes first, the cards follow.** `0a9722e` revealed the
+   statement and all six cards as one unit. The reveal is now split: the
+   statement fades in alone when the section locks to the top of the viewport
+   (`start: 'top top'`, `once: true`), and the cards stay hidden until roughly
+   15% into the scrubbed timeline.
+2. **The cards fade in from below the fold.** They were fading in where they
+   sit, which read as "spawning in the middle of the screen". Each card now
+   starts `fold + 120px` below its resting spot (off-screen, clipped by the
+   stage) and rises into place while fading in, staggered 0.03 apart.
+3. **The text never shifts.** The statement's entrance no longer animates `y`
+   at all — only opacity.
+
+Implementation notes:
+- The entrance animates the card *body* (`card.firstElementChild`); the drift
+  animates the card *wrapper*. Two tweens on one property of one element would
+  fight, so the two motions live on different elements.
+- The drift tween now starts when that card's entrance finishes
+  (`driftAt = enterAt + ENTER_DUR`) instead of at time 0, so a card does not
+  drift upward while it is still travelling up into place. Duration is
+  `1 - driftAt` so every card has landed by the end of the scrub.
+
+**Verification (actual, Playwright/chromium via `~/.proto/tools/bun/1.3.11/bun`):**
+- 1920x1080, 1440x900, 1280x720, 1024x900, 390x844 at scroll progress
+  0/0.15/0.35/0.6/0.85/1.05: 0 card-text coverage, 0 statement overlap,
+  `scrollWidth === clientWidth` at every stop, 0 console/page errors.
+- Sequence measured at 1440x900: text opacity 0 → 1 by progress 0.15 while all
+  six cards are still at opacity 0; card opacities then ramp
+  0.19 → 1.00 one after another between progress 0.15 and 0.45; card body
+  offsets go 1020px → 0px (rising from below the fold).
+- Statement `y` constant at 223px (1440x900) and 138px (1280x720) from
+  progress 0.15 through 0.8, then lifts and hits opacity 0 at progress 1.0.
+- Reduced motion (1440x900): card bodies `transform: none`, `opacity: 1`,
+  `visibility: visible`, wrapper `position: static`, sticky wrapper not
+  pinned, stage 1075px not 280vh, no overflow.
+- Mobile 390x844: all six cards `position: static`, single column, 350px wide,
+  no overflow.
+- `bun run lint` 0, `bun run build` 0 (579.12 kB chunk, pre-existing size
+  warning), `bun run check:contrast` all pass.
+
+
+## 2026-12-05 — Drift convergence fix (cards clipped their own copy)
+
+**Status:** Applied, committing.
+
+- `0a9722e` shipped the scroll-drift, but its drift stagger was
+  `0.45 * stage height + i * 22` — travel grew with the card's index, so the
+  LOWER card in a column travelled *further* than the one above it. The two
+  converged as they rose and the lower card's top edge clipped the upper
+  card's last body line.
+- Measured at 1280x720 (stage inner height 720px, card height 233px, resting
+  gap ~8px, differential travel 44px per column neighbour): at scroll progress
+  0.85 `Revocable ingest keys` covered `Triage and resolve`'s body by
+  198x8px and `Single-host storage` covered `Collector health`'s body by
+  198x8px; at 1.05 the overlap grew to 198x15px. 1920/1440/1024/390 passed
+  only because their cards have more room.
+- Fix: travel is now derived from the card's position in its column, so within
+  a column the UPPER card travels further and the gap only ever widens. The
+  two columns are offset by +/-18px so the stack still reads as layered.
+  `travel = base + (column length - 1 - row) * 16 + (column === 0 ? 18 : -18)`.
+- The previous commit's own claim of "0 card overlaps" was measured at rest
+  only; the overlap only appears mid-drift, so rest-only checks miss it.
+
+**Verification (actual, Playwright/chromium via bun):**
+- 1920x1080, 1440x900, 1280x720, 1024x900, 390x844 at scroll progress
+  0/0.15/0.35/0.6/0.85/1.05: 0 card-text coverage, 0 statement overlap,
+  `scrollWidth === clientWidth` everywhere, 0 console/page errors.
+- Statement `y` constant from p0.35 to p0.85 at every desktop size (e.g.
+  1280x720: 200px throughout) then lifts and hits opacity 0 at p1.05.
+- Card `y` decreases monotonically at every viewport.
+- Reduced motion (1440x900): all six cards `transform: none`, `position:
+  static`, sticky wrapper `position: static`, stage 1075px not 280vh, no
+  overflow.
+- Mobile 390x844: all six cards `position: static`, single column, 350px wide,
+  no overflow.
+- `bun run lint` 0 (0 warnings), `bun run build` 0 (579.12 kB chunk, pre-existing
+  size warning), `bun run check:contrast` all pass.
+
+
+## 2026-12-05 — Six cards scroll past a still statement
+
+**Status:** Committed and pushed (`0a9722e`, branch `main`).
+
+- Finished the landing "why" section animation that was left half-done when the
+  session was interrupted. Behaviour now matches the request: the statement
+  stays put in the middle, the six translucent cards scroll upward past it at
+  different speeds, and the statement lifts away at the end of the scroll.
+- The user's last complaint was "the text comes first, not together with the
+  boxes" — the reveal is now a single `fromTo` on the whole composition
+  (statement + all six cards), so nothing arrives ahead of anything else.
+- Card positions are measured at runtime (two columns, gap enforced, column
+  pulled up if it does not fit) instead of fixed pixel offsets. A
+  `ResizeObserver` re-places the cards when the webfont lands or the viewport
+  changes.
+- Cards lost the `lg:min-h-[250px]` floor and gained tighter padding so three
+  of them fit a 720px-tall stage without touching.
+- `prefers-reduced-motion` now falls back to the static card grid (the absolute
+  positioning is `motion-safe:`-gated), which previously would have piled all
+  six cards on top of each other.
+
+**Verification (actual):**
+- 1920x1080, 1440x900, 1280x720, 1024x768, 390x844: 0 card-card overlaps, 0
+  cards off-stage at rest, 0 horizontal overflow, 0 console errors.
+- Statement `y` constant from p00 to p75 at every desktop size; card `y`
+  decreases monotonically; statement opacity 0 at p100 (last scroll).
+- Entrance measured while stepping through the trigger: inner opacity
+  0.26 -> 0.70 -> 0.99 -> 1.00 with text and cards fading as one unit.
+- Reduced motion (1440/1024/390): static 2-column grid, no overlaps.
+- `bun run lint` 0, `bun run build` 0, `bun run check:contrast` all pass.
+- Check scripts (temporary, deleted after use):
+  `frontend/node_modules/.why-check.mjs`, `.why-entrance.mjs`,
+  `.why-reduced.mjs`; screenshots in `/tmp/opencode/why-*.png`.
+
+
 ## 2026-12-05 — Four translucent statement cards
 
 **Status:** Applied, committing now.

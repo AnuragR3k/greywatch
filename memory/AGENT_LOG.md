@@ -427,3 +427,132 @@ panel, violet icon pill), 3-column staggered layout at xl, 2-up/1-up below.
 
 **Verification:** 1440/1280 side layout, 1024 2x2, 390 stacked; no overflow or
 console errors; lint 0; build 0; contrast pass.
+
+## 2026-12-05 — Six cards scroll past a still statement (resumed)
+
+**Agent role:** OpenCode (MiniMax M3.1 Flash)
+
+**Task:** Resume the interrupted landing work: the "why" section animation the
+user asked for ("make 6 now ... background text stay still at one place and
+those 6 boxes scroll while user scroll and text will go up at last scroll",
+then "the text comes first not together with boxes").
+
+**Changes:** `frontend/src/features/landing/LandingPage.jsx` — statement + six
+cards reveal as one unit; card positions measured at runtime in two columns
+with a gap enforced (no card can cover another); `ResizeObserver` re-places
+cards on font load/resize; drift travel `0.45 * stage height + i * 22`; cards
+lost `lg:min-h-[250px]`, padding tightened; absolute card positioning is now
+`motion-safe:` gated so reduced motion falls back to the static grid.
+
+**Files changed:** `frontend/src/features/landing/LandingPage.jsx`,
+`memory/PROJECT_STATE.md`, `memory/AGENT_LOG.md`.
+
+**Verification:** Playwright (chromium, bun) at 1920/1440/1280/1024/390 — 0
+card overlaps, 0 cards off-stage at rest, 0 horizontal overflow, 0 console
+errors; statement position constant until the final scroll, cards drift
+monotonically, statement opacity 0 at the end; entrance steps measured
+(0.26/0.70/0.99/1.00 with text and cards together); reduced motion static
+grid clean; `bun run lint` 0, `bun run build` 0, `bun run check:contrast` pass.
+
+**Commit:** `0a9722e feat(landing): scroll the six cards past a still
+statement` — pushed to `origin/main`.
+
+**Remaining work:** none for this task. Still untracked in the repo root:
+`logo.svg` and `frontend/vite.demo.config.js` (left as-is).
+
+## 2026-12-05 — Agent — Greywatch landing drift convergence fix (resume)
+
+**Agent role:** OpenCode (MiniMax M3.1 Flash)
+
+**Task:** Resume the Greywatch landing "why"-section animation work and verify
+it. Two other resume sessions were running the same task concurrently; the
+sibling session committed `0a9722e` (pushed) while this session verified.
+This session took the verification-and-fix role to avoid conflicting edits.
+
+**Findings:**
+- Toolchain gate (delegated subagent): `bun run lint` 0, `bun run build` 0,
+  `bun run check:contrast` pass; `ScrollTrigger` is exported AND registered in
+  `frontend/src/lib/motion/gsap.js` (lines 8, 10) — no blocker. One pre-existing
+  e2e failure unrelated to the landing page: `tests/e2e/dashboard.spec.js:37`
+  expects `'Overview'` but `OverviewPage.jsx:143` renders `'Operational
+  overview'` (renamed in `eaf5558` without updating the test). 7/8 e2e pass.
+- Visual gate (delegated subagent): **FAIL at 1280x720** — the drifting cards
+  clipped each other's body copy. Root cause: drift travel was
+  `0.45 * stage height + i * 22`, growing with card index, so the lower card in
+  a column travelled further and converged onto the card above it. At 1280x720
+  the resting gap is ~8px vs 44px of differential travel.
+
+**Fix:** `frontend/src/features/landing/LandingPage.jsx` — travel is now derived
+from the card's row within its column, so the upper card travels further and
+gaps widen rather than close; columns offset +/-18px to keep the layered look.
+
+**Files changed:** `frontend/src/features/landing/LandingPage.jsx`,
+`memory/PROJECT_STATE.md`, `memory/AGENT_LOG.md`.
+
+**Verification:** Playwright/chromium via `~/.proto/tools/bun/1.3.11/bun` at
+1920x1080, 1440x900, 1280x720, 1024x900, 390x844 across scroll progress
+0/0.15/0.35/0.6/0.85/1.05 — 0 card-text coverage, 0 statement overlap,
+`scrollWidth === clientWidth` at every stop, 0 console/page errors; statement y
+constant p0.35-p0.85 then opacity 0 at p1.05; card y monotonic; reduced motion
+static (transform none, position static, not pinned); mobile single column
+static. `bun run lint` 0, `bun run build` 0, contrast pass.
+
+**Committed:** yes — see below. Not pushed yet at the time of writing.
+
+**Remaining work:** the pre-existing e2e assertion mismatch
+(`'Overview'` vs `'Operational overview'`) is still open and unrelated to the
+landing page. `logo.svg` and `frontend/vite.demo.config.js` remain untracked
+scratch files in the repo.
+
+## 2026-12-05 — Agent — Greywatch landing: sequenced arrival (resume)
+
+**Agent role:** OpenCode (MiniMax M3.1 Flash)
+
+**Task:** Resume the Greywatch landing work and implement the user's three
+sequential corrections to the "#why" section: the statement must come first
+(alone), the cards must then fade in coming from the bottom, and the text must
+stay at one place.
+
+**Findings from delegated verification (2 subagents):**
+- Toolchain gate: `bun run lint` 0, `bun run build` 0, `bun run check:contrast`
+  pass; `ScrollTrigger` is exported AND registered in `frontend/src/lib/motion/gsap.js`
+  (lines 8, 10) — no blocker. One pre-existing e2e failure unrelated to the
+  landing page: `tests/e2e/dashboard.spec.js:37` expects `'Overview'` but
+  `OverviewPage.jsx:143` renders `'Operational overview'` (renamed in `eaf5558`
+  without updating the test). 7/8 e2e pass.
+- Visual gate: FAIL at 1280x720 — drifting cards clipped each other's body
+  copy. Root cause: drift travel was `0.45 * stage height + i * 22`, growing
+  with card index, so the lower card in a column travelled further and
+  converged onto the card above it (resting gap ~8px vs 44px of differential
+  travel).
+
+**Fixes:**
+- Drift travel is now derived from the card's row within its column, so the
+  upper card travels further and gaps widen rather than close.
+- Reveal split into two beats: the statement fades in alone at `top top`; the
+  six cards hold back until ~15% into the scrub and then fade in one after
+  another, each starting `fold + 120px` below its resting spot and rising into
+  place. The statement's entrance no longer animates `y`.
+- Entrance animates the card body, drift animates the card wrapper, so no
+  property is driven by two tweens. Drift now starts when each card's
+  entrance finishes.
+
+**Files changed:** `frontend/src/features/landing/LandingPage.jsx`,
+`memory/PROJECT_STATE.md`, `memory/AGENT_LOG.md`.
+
+**Verification:** Playwright/chromium via `~/.proto/tools/bun/1.3.11/bun` at
+1920x1080, 1440x900, 1280x720, 1024x900, 390x844 across scroll progress
+0/0.15/0.35/0.6/0.85/1.05 — 0 card-text coverage, 0 statement overlap,
+`scrollWidth === clientWidth` at every stop, 0 console/page errors. Sequence
+measured: text at opacity 1 by progress 0.15 with all cards still at 0; card
+opacities ramp 0.19 → 1.00 between 0.15 and 0.45; card body offsets 1020px →
+0px. Statement `y` constant 223px (1440x900) through progress 0.8. Reduced
+motion static, mobile single column. `bun run lint` 0, `bun run build` 0,
+contrast pass.
+
+**Committed:** yes — see below. Not pushed yet at the time of writing.
+
+**Remaining work:** the pre-existing e2e assertion mismatch
+(`'Overview'` vs `'Operational overview'`) is still open and unrelated to the
+landing page. `logo.svg` and `frontend/vite.demo.config.js` remain untracked
+scratch files in the repo.
