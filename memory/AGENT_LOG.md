@@ -391,3 +391,15 @@ Integrations `border-y`).
 
 **Verification:** all lower sections compute to transparent over body
 `rgb(8,8,11)`; no overflow/console errors; lint 0; build 0; contrast pass.
+
+## 2026-12-05 — Remove the Telemetry/Integrations section
+
+**Agent role:** OpenCode (DeepSeek V4.1 Flash)
+
+**Task:** Delete the "Telemetry from the host and the wire" section.
+
+**Changes:** Removed the `#integrations` section and the `INTEGRATIONS` constant
+from `LandingPage.jsx`.
+
+**Verification:** section absent from DOM and text; no console errors/overflow;
+lint 0; build 0; contrast pass.

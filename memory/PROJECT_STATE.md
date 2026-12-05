@@ -1,5 +1,21 @@
 # Greywatch — Session Project State
 
+## 2026-12-05 — Removed the "Telemetry from the host and the wire" section
+
+**Status:** Applied, committing now.
+
+- Deleted the Integrations section (`#integrations`) in full, including the
+  systemd journal / Suricata EVE JSON cards, and dropped the now-unused
+  `INTEGRATIONS` constant.
+- Landing now has three sections: `#top` (hero + preview), `#why`, and
+  `#architecture` ("How it works"), followed by the footer.
+
+**Verification (actual):**
+- `#integrations` no longer in the DOM; the "Telemetry from the host…" text is
+  gone; sections are exactly top/why/architecture.
+- No console errors; doc width 1440 (no overflow); lint 0; build 0; contrast pass.
+
+
 ## 2026-12-05 — Landing lower sections on a uniform black background
 
 **Status:** Applied, committing now.

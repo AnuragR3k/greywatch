@@ -12,19 +12,6 @@ import { SocPreview } from './SocPreview'
 
 const GITHUB_URL = 'https://github.com/AnuragR3k/greywatch'
 
-const INTEGRATIONS = [
-  {
-    name: 'systemd journal',
-    detail: 'Cursor-based collection of PAM, SSH, and sudo authentication events via journalctl -o json. Incremental and restart-safe.',
-    types: 'ssh_login_failed · sudo_command · pam_auth_failed',
-  },
-  {
-    name: 'Suricata EVE JSON',
-    detail: 'Byte-offset, rotation-safe ingestion of IDS alerts, DNS, HTTP, TLS, and flow records. IDS signatures raise alerts with evidence.',
-    types: 'suricata_alert · suricata_dns · suricata_tls',
-  },
-]
-
 const WORKFLOW = [
   { step: '01', title: 'Collect', body: 'Journal and Suricata collectors ingest telemetry into SQLite with checkpoints.' },
   { step: '02', title: 'Normalize', body: 'Records are parsed into a consistent event schema with source provenance.' },
@@ -173,37 +160,6 @@ export function LandingPage({ onEnterDashboard }) {
                 detection rules over the result, and keeps the evidence attached — so an alert is
                 something you can open, read, and resolve.
               </p>
-            </AnimatedContent>
-          </div>
-        </section>
-
-        {/* Integrations */}
-        <section id="integrations">
-          <div className="mx-auto grid max-w-[1360px] grid-cols-1 gap-10 px-5 py-24 lg:grid-cols-2 lg:px-10">
-            <AnimatedContent distance={30} duration={0.7} threshold={0.2}>
-              <h2 className="text-[clamp(26px,3.2vw,38px)] font-semibold leading-tight tracking-tight text-white">
-                Telemetry from the host and the wire.
-              </h2>
-              <p className="mt-4 max-w-[520px] text-sm leading-relaxed text-text-secondary">
-                Both integrations are optional and disabled by default. Greywatch records provenance so
-                journal, Suricata, and ingested events are always distinguishable.
-              </p>
-            </AnimatedContent>
-            <AnimatedContent
-              className="flex flex-col gap-4"
-              direction="horizontal"
-              distance={40}
-              duration={0.7}
-              stagger={0.1}
-              threshold={0.15}
-            >
-              {INTEGRATIONS.map((it) => (
-                <div key={it.name} className="rounded-panel border border-border-card bg-card p-5">
-                  <h3 className="text-sm font-semibold text-text-primary">{it.name}</h3>
-                  <p className="mt-2 text-xs leading-relaxed text-text-secondary">{it.detail}</p>
-                  <p className="mt-3 font-mono text-[11px] text-text-muted">{it.types}</p>
-                </div>
-              ))}
             </AnimatedContent>
           </div>
         </section>
