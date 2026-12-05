@@ -54,20 +54,20 @@ export function CollectorPanel({
 
         {status?.errors?.length > 0 && (
           <div className="rounded-md border border-[#7f1d1d]/40 bg-[#7f1d1d]/10 p-3">
-            <div className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-[#fca5a5]">Reported errors</div>
-            <ul className="space-y-1 text-[11px] text-text-secondary">
+            <div className="mb-1 text-[14px] font-semibold uppercase tracking-wider text-[#fca5a5]">Reported errors</div>
+            <ul className="space-y-1 text-[15px] text-text-secondary">
               {status.errors.map((e, i) => <li key={i} className="truncate" title={e}>{e}</li>)}
             </ul>
           </div>
         )}
 
         {collecting && (
-          <div className="rounded-md border border-border-card bg-background/40 p-3 text-[11px] text-text-secondary">Running a collection cycle…</div>
+          <div className="rounded-md border border-border-card bg-background/40 p-3 text-[15px] text-text-secondary">Running a collection cycle…</div>
         )}
 
         {collectResult && !collecting && (
           <div className="rounded-md border border-accent/30 bg-accent/10 p-3">
-            <div className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-[#6ee7b7]">Collection complete</div>
+            <div className="mb-1 text-[14px] font-semibold uppercase tracking-wider text-accent-lime">Collection complete</div>
             <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               <Field label="Seen" value={collectResult.records_seen ?? 0} mono />
               <Field label="Ingested" value={collectResult.events_ingested ?? 0} mono />
@@ -78,7 +78,7 @@ export function CollectorPanel({
         )}
 
         {collectError && (
-          <div className="rounded-md border border-[#7f1d1d]/40 bg-[#7f1d1d]/10 p-3 text-[11px] text-[#fca5a5]">
+          <div className="rounded-md border border-[#7f1d1d]/40 bg-[#7f1d1d]/10 p-3 text-[15px] text-[#fca5a5]">
             Collection failed: {describeApiError(collectError)}
           </div>
         )}
@@ -94,7 +94,7 @@ export function CollectorPanel({
           </Button>
         )}
 
-        <p className="text-[11px] leading-relaxed text-text-muted">{unavailable ? (error ? describeApiError(error) : 'Status endpoint could not be reached.') : disabledHint}</p>
+        <p className="text-[15px] leading-relaxed text-text-muted">{unavailable ? (error ? describeApiError(error) : 'Status endpoint could not be reached.') : disabledHint}</p>
       </div>
     </Panel>
   )

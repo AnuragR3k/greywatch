@@ -17,7 +17,10 @@ export const SEVERITY_ORDER = ['critical', 'high', 'medium', 'low', 'info']
 export function normalizeSeverity(severity) {
   const s = String(severity || '').toLowerCase()
   if (SEVERITY_ORDER.includes(s)) return s
-  return 'unknown'
+  // Suricata stores numeric tiers (0 = most severe). Map them onto the shared
+  // severity ramp so IDS alerts are not shown as unrated.
+  const numeric = { '0': 'critical', '1': 'high', '2': 'medium', '3': 'low', '4': 'low' }[s]
+  return numeric || 'unknown'
 }
 
 /* Nmap severity tiers used by Suricata (0 = most severe). */

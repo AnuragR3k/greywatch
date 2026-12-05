@@ -13,7 +13,7 @@ import { describeApiError } from '@/lib/api/errors'
 function apiDescriptor(health, loading, error) {
   if (loading && health == null) return { tone: 'unknown', label: 'Checking…', detail: 'Contacting the API' }
   if (error) return { tone: 'unavailable', label: 'Unavailable', detail: describeApiError(error) }
-  if (health?.status === 'ok') return { tone: 'healthy', label: 'Connected', detail: `v${health.version || '0.1.0'}` }
+  if (health?.status === 'ok' || health?.ok === true) return { tone: 'healthy', label: 'Connected', detail: `v${health.version || '0.1.0'}` }
   return { tone: 'unavailable', label: 'Unreachable', detail: 'No health response' }
 }
 
@@ -48,9 +48,9 @@ function HealthRow({ icon: Icon, label, descriptor }) {
       </span>
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
-          <span className="truncate text-xs font-medium text-text-primary">{label}</span>
+          <span className="truncate text-[14px] font-medium text-text-primary">{label}</span>
         </div>
-        <span className="mt-0.5 block truncate text-[11px] text-text-muted" title={descriptor.detail}>{descriptor.detail}</span>
+        <span className="mt-0.5 block truncate text-[15px] text-text-muted" title={descriptor.detail}>{descriptor.detail}</span>
       </div>
       {descriptor.checking ? (
         <Skeleton className="h-4 w-16" />

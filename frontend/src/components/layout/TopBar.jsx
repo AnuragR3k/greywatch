@@ -1,81 +1,93 @@
-// Dashboard toolbar. Every control here is functional: the menu button toggles
-// the mobile drawer, the status pill reflects real API reachability, and
-// Refresh re-fetches every mounted section via the `gw-refresh` event.
+// Top navigation. Replaces the left rail: brand, section links, and the live
+// API controls all sit in one header, matching the reference's horizontal nav.
+// Below `lg` the links move to a scrollable second row.
 
-import { Menu, RefreshCw } from 'lucide-react'
+import { RefreshCw } from 'lucide-react'
 import { GithubIcon } from '@/components/icons/GithubIcon'
-import PillNav from '@/components/navigation/PillNav'
-import { cn } from '@/lib/utils'
 import { StatusDot } from '@/components/ui/StatusDot'
-import { Button } from '@/components/ui/Button'
+import { GreywatchLogo } from '@/components/icons/GreywatchLogo'
+import { cn } from '@/lib/utils'
 
 const GITHUB_URL = 'https://github.com/AnuragR3k/greywatch'
-
-// Compact top-level quick switch. Deliberately a subset of the sidebar — the
-// sidebar remains the full navigation; this only surfaces the most-used views
-// and is shown on wide layouts where there is room.
-const QUICK_NAV = [
-  { label: 'Overview', href: '#/dashboard' },
-  { label: 'Alerts', href: '#/dashboard/alerts' },
-  { label: 'Events', href: '#/dashboard/events' },
-]
 
 const API_LABEL = {
   healthy: 'API online',
   unavailable: 'API unreachable',
-  unknown: 'Connecting…',
+  unknown: 'Connecting',
 }
 
-export function TopBar({ title, subtitle, apiState, activePath = '/dashboard', onRefresh, refreshing, onMenuToggle, mobileOpen }) {
+function navLabel(item) {
+  return item.shortLabel || item.label.split(' ')[0]
+}
+
+function NavLinks({ navItems, activePath, onNavigate, openAlerts }) {
+  return navItems.map((item) => {
+    const isActive = item.path === activePath
+    const alertCount = item.key === 'alerts' ? openAlerts : 0
+    return (
+      <a
+        key={item.key}
+        href={`#${item.path}`}
+        onClick={(event) => {
+          event.preventDefault()
+          onNavigate(item.path)
+        }}
+        aria-current={isActive ? 'page' : undefined}
+        title={item.label}
+        className={cn(
+          'flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1.5 text-[15px] font-medium transition-colors',
+          isActive
+            ? 'bg-white/[0.09] text-text-primary shadow-[0_1px_0_rgba(255,255,255,0.06)_inset]'
+            : 'text-text-muted hover:bg-white/[0.04] hover:text-text-secondary',
+        )}
+      >
+        {navLabel(item)}
+        {alertCount > 0 && (
+          <span className="flex h-3.5 min-w-[15px] items-center justify-center rounded-full bg-severity-high/20 px-1 font-mono text-[12px] font-semibold leading-none text-severity-high">
+            {alertCount > 99 ? '99+' : alertCount}
+          </span>
+        )}
+      </a>
+    )
+  })
+}
+
+export function TopBar({ navItems = [], activePath, onNavigate, apiState, openAlerts = 0, onRefresh, refreshing }) {
   return (
-    <header className="sticky top-0 z-30 border-b border-border-card bg-background/80 backdrop-blur-md">
-      <div className="flex items-center gap-3 px-4 py-3">
-        <button
-          type="button"
-          onClick={onMenuToggle}
-          aria-label={mobileOpen ? 'Close navigation' : 'Open navigation'}
-          aria-expanded={mobileOpen}
-          className="flex h-9 w-9 items-center justify-center rounded-md text-text-primary hover:bg-card-hover lg:hidden"
+    <header className="shrink-0 border-b border-white/[0.06] bg-[#0a0a0e]/85 backdrop-blur-md">
+      <div className="mx-auto flex h-16 w-full max-w-[1480px] items-center gap-3 px-4 sm:px-6 lg:px-8">
+        <a
+          href="#/dashboard"
+          onClick={(event) => {
+            event.preventDefault()
+            onNavigate('/dashboard')
+          }}
+          className="group flex shrink-0 items-center gap-2.5"
+          aria-label="Greywatch overview"
         >
-          <Menu size={18} />
-        </button>
+          <GreywatchLogo height={40} className="text-[#e8e8e8] transition-colors group-hover:text-accent-lime" />
+        </a>
 
-        <div className="min-w-0 flex-1">
-          <h1 className="truncate text-sm font-semibold tracking-wide text-text-primary">{title}</h1>
-          {subtitle && <p className="truncate text-[11px] text-text-muted">{subtitle}</p>}
-        </div>
+        <nav className="hidden min-w-0 flex-1 items-center justify-center gap-0.5 lg:flex" aria-label="Sections">
+          <NavLinks navItems={navItems} activePath={activePath} onNavigate={onNavigate} openAlerts={openAlerts} />
+        </nav>
 
-        <div className="hidden xl:block">
-          <PillNav
-            items={QUICK_NAV}
-            activeHref={`#${activePath}`}
-            theme="dark"
-            layout="joined"
-            surface="glass"
-            size="sm"
-            itemStyle="pill"
-            hoverEffect="fill"
-            indicator="dot"
-            barColor="rgba(17, 22, 27, 0.72)"
-            highlightColor="#34d399"
-            bounce={0.3}
-            stretch={0.5}
-            collapse="never"
-            intro={false}
-            ariaLabel="Primary"
-          />
-        </div>
-
-        <div className="flex items-center gap-2">
-          <div className="hidden items-center gap-2 rounded-md border border-border-card bg-card px-2.5 py-1.5 sm:flex">
+        <div className="ml-auto flex shrink-0 items-center gap-2 lg:ml-0">
+          <div className="hidden items-center gap-2 rounded-full border border-white/[0.07] bg-white/[0.02] px-2.5 py-1.5 sm:flex">
             <StatusDot tone={apiState} pulse={apiState === 'healthy'} />
-            <span className="text-[11px] font-medium text-text-secondary">{API_LABEL[apiState] || API_LABEL.unknown}</span>
+            <span className="text-[14px] font-medium text-text-secondary">{API_LABEL[apiState] || API_LABEL.unknown}</span>
           </div>
 
-          <Button variant="outline" size="sm" onClick={onRefresh} disabled={refreshing} aria-label="Refresh telemetry">
+          <button
+            type="button"
+            onClick={onRefresh}
+            disabled={refreshing}
+            aria-label="Refresh telemetry"
+            title="Refresh telemetry"
+            className="flex h-8 w-8 items-center justify-center rounded-full border border-white/[0.07] text-text-secondary transition-colors hover:bg-white/[0.05] hover:text-text-primary disabled:opacity-50"
+          >
             <RefreshCw size={13} className={cn(refreshing && 'animate-spin')} aria-hidden="true" />
-            <span className="hidden sm:inline">{refreshing ? 'Refreshing' : 'Refresh'}</span>
-          </Button>
+          </button>
 
           <a
             href={GITHUB_URL}
@@ -83,12 +95,16 @@ export function TopBar({ title, subtitle, apiState, activePath = '/dashboard', o
             rel="noreferrer"
             aria-label="Greywatch on GitHub"
             title="Greywatch on GitHub"
-            className="flex h-8 w-8 items-center justify-center rounded-md border border-border-card text-text-secondary hover:bg-card-hover hover:text-text-primary"
+            className="hidden h-8 w-8 items-center justify-center rounded-full border border-white/[0.07] text-text-secondary transition-colors hover:bg-white/[0.05] hover:text-text-primary sm:flex"
           >
-            <GithubIcon size={14} />
+            <GithubIcon size={13} />
           </a>
         </div>
       </div>
+
+      <nav className="flex items-center gap-1 overflow-x-auto px-3 pb-2.5 lg:hidden" aria-label="Sections">
+        <NavLinks navItems={navItems} activePath={activePath} onNavigate={onNavigate} openAlerts={openAlerts} />
+      </nav>
     </header>
   )
 }

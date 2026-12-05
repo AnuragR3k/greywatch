@@ -44,14 +44,14 @@ export function SuricataPage() {
 
       <Panel>
         <PanelHeader title="About this integration" icon={Radar} />
-        <div className="flex flex-col gap-3 p-4 text-xs leading-relaxed text-text-secondary">
+        <div className="flex flex-col gap-3 p-4 text-[14px] leading-relaxed text-text-secondary">
           <p>
             Greywatch tails the Suricata EVE JSON file by byte offset with rotation-safe
             de-duplication. Ingested records are stored as <span className="font-mono text-text-primary">source=suricata</span>.
           </p>
           <p>Suricata collection is <span className="text-text-primary">disabled by default</span> and enabled only with <span className="font-mono text-text-primary">GREYWATCH_SURICATA_ENABLED</span>.</p>
           <div>
-            <div className="mb-1.5 text-[10px] uppercase tracking-wider text-text-muted">Supported EVE categories</div>
+            <div className="mb-1.5 text-[14px] uppercase tracking-wider text-text-muted">Supported EVE categories</div>
             <ul className="space-y-1 font-mono text-text-primary">
               <li>suricata_alert · suricata_dns</li>
               <li>suricata_http · suricata_tls</li>

@@ -116,7 +116,7 @@ export function IncidentsPage() {
   return (
     <div className="flex flex-col gap-4">
       {/* Toolbar */}
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+      <div className="flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between">
         <div className="flex flex-wrap items-center gap-2">
           <SelectMenu
             label="Status"
@@ -144,7 +144,7 @@ export function IncidentsPage() {
             onChange={(e) => { setSourceIpFilter(e.target.value); setPage(1) }}
             placeholder="Source IP…"
             aria-label="Filter by source IP"
-            className="h-8 w-full min-w-[160px] rounded-md border border-border-card bg-card px-3 text-xs text-text-primary placeholder:text-text-muted outline-none focus:border-accent"
+            className="h-8 w-full min-w-[160px] rounded-md border border-border-card bg-card px-3 text-[14px] text-text-primary placeholder:text-text-muted outline-none focus:border-accent sm:w-48"
           />
           <input
             type="search"
@@ -155,10 +155,10 @@ export function IncidentsPage() {
             }}
             placeholder="Search incidents…"
             aria-label="Search incidents"
-            className="h-8 w-full min-w-[200px] rounded-md border border-border-card bg-card px-3 text-xs text-text-primary placeholder:text-text-muted outline-none focus:border-accent sm:w-64"
+            className="h-8 w-full min-w-[200px] rounded-md border border-border-card bg-card px-3 text-[14px] text-text-primary placeholder:text-text-muted outline-none focus:border-accent sm:w-64"
           />
         </div>
-        <div className="text-[11px] text-text-muted">
+        <div className="text-[15px] text-text-muted">
           {total} incident{total !== 1 ? 's' : ''} · {openCount} open
           <span className="hidden sm:inline"> · showing {pageRows.length} on page {currentPage}</span>
         </div>
@@ -198,9 +198,9 @@ export function IncidentsPage() {
       ) : (
         <Panel>
           <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-sm">
+            <table className="w-full border-collapse text-[16px]">
               <thead>
-                <tr className="border-b border-border-card bg-raised/40 text-left text-[10px] uppercase tracking-wider text-text-muted">
+                <tr className="border-b border-border-card bg-raised/40 text-left text-[14px] uppercase tracking-wider text-text-muted">
                   <th className="px-4 py-2.5 font-semibold">First seen</th>
                   <th className="px-3 py-2.5 font-semibold">Incident</th>
                   <th className="hidden px-3 py-2.5 font-semibold lg:table-cell">Source</th>
@@ -213,24 +213,24 @@ export function IncidentsPage() {
               <tbody className="divide-y divide-border-card">
                 {pageRows.map((incident) => (
                   <tr key={incident.id} className="align-top hover:bg-card-hover/40">
-                    <td className="whitespace-nowrap px-4 py-3 font-mono text-[11px] text-text-secondary">
+                    <td className="whitespace-nowrap px-4 py-3 font-mono text-[15px] text-text-secondary">
                       {formatCompact(incident.first_seen_at || incident.created_at)}
                     </td>
                     <td className="px-3 py-3">
                       <div className="max-w-[28rem] truncate font-medium text-text-primary" title={incident.title}>
                         {incident.title || incidentRuleLabel(incident.rule_id)}
                       </div>
-                      <div className="truncate text-[10px] text-text-muted">
+                      <div className="truncate text-[14px] text-text-muted">
                         {incidentRuleLabel(incident.rule_id)} · #{incident.id}
                       </div>
                       {incident.description && (
-                        <div className="truncate text-[10px] text-text-secondary" title={incident.description}>
+                        <div className="truncate text-[14px] text-text-secondary" title={incident.description}>
                           {incident.description}
                         </div>
                       )}
                     </td>
                     <td className="hidden px-3 py-3 lg:table-cell">
-                      <span className="font-mono text-[11px] text-text-secondary">{incident.source_ip || '—'}</span>
+                      <span className="font-mono text-[15px] text-text-secondary">{incident.source_ip || '—'}</span>
                     </td>
                     <td className="px-3 py-3">
                       <SeverityBadge severity={incident.severity || 'unknown'} />
@@ -238,7 +238,7 @@ export function IncidentsPage() {
                     <td className="px-3 py-3">
                       <StatusBadge status={incident.status || 'unknown'} />
                     </td>
-                    <td className="px-3 py-3 font-mono text-xs text-text-secondary">
+                    <td className="px-3 py-3 font-mono text-[14px] text-text-secondary">
                       {incident.related_event_ids?.length ?? '—'}
                     </td>
                     <td className="px-4 py-3">
@@ -274,7 +274,7 @@ export function IncidentsPage() {
               >
                 Previous
               </Button>
-              <span className="text-[11px] font-medium text-text-secondary">
+              <span className="text-[15px] font-medium text-text-secondary">
                 Page {currentPage} of {totalPages}
               </span>
               <Button
@@ -333,7 +333,7 @@ export function IncidentsPage() {
         }
       >
         {(acknowledgeIncident.error || resolveIncident.error) && (
-          <p className="text-xs text-[#fca5a5]">{describeApiError(acknowledgeIncident.error || resolveIncident.error)}</p>
+          <p className="text-[14px] text-[#fca5a5]">{describeApiError(acknowledgeIncident.error || resolveIncident.error)}</p>
         )}
       </Dialog>
     </div>

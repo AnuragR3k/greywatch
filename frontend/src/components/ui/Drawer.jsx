@@ -25,8 +25,8 @@ export function Drawer({ open, onClose, title, subtitle, children, footer, width
       >
         <div className="flex items-start gap-3 border-b border-border-card px-4 py-3">
           <div className="min-w-0 flex-1">
-            <h2 className="truncate text-sm font-semibold text-text-primary">{title}</h2>
-            {subtitle && <p className="truncate text-[11px] text-text-muted">{subtitle}</p>}
+            <h2 className="truncate text-[16px] font-semibold text-text-primary">{title}</h2>
+            {subtitle && <p className="truncate text-[15px] text-text-muted">{subtitle}</p>}
           </div>
           <button
             type="button"

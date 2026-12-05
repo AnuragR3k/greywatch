@@ -8,6 +8,7 @@ import {
   BookLock,
   Radar,
   AlertTriangle,
+  KeyRound,
   Settings,
 } from 'lucide-react'
 
@@ -21,6 +22,7 @@ export const NAV_ITEMS = [
   { key: 'events', label: 'Events', path: '/dashboard/events', icon: ScrollText, title: 'Events', subtitle: 'Normalized security events and raw records' },
   { key: 'journal', label: 'Journal collector', path: '/dashboard/journal', icon: BookLock, title: 'Journal collector', subtitle: 'systemd PAM / SSH / sudo authentication collection' },
   { key: 'suricata', label: 'Suricata', path: '/dashboard/suricata', icon: Radar, title: 'Suricata', subtitle: 'EVE JSON network telemetry collection' },
+  { key: 'agents', label: 'Agents & keys', path: '/dashboard/agents', icon: KeyRound, title: 'Agents & keys', subtitle: 'Ingestion identities, API keys, and the audit trail' },
   { key: 'settings', label: 'Settings', path: '/dashboard/settings', icon: Settings, title: 'Settings', subtitle: 'Configuration and API trust boundary' },
 ]
 

@@ -5,8 +5,8 @@ import { hasValue } from '@/lib/format/values'
 export function Field({ label, value, mono = false, className }) {
   return (
     <div className={cn('flex min-w-0 flex-col gap-1', className)}>
-      <dt className="text-[10px] font-medium uppercase tracking-wider text-text-muted">{label}</dt>
-      <dd className={cn('truncate text-sm text-text-primary', mono && 'font-mono text-xs')} title={hasValue(value) ? String(value) : undefined}>
+      <dt className="text-[14px] font-medium uppercase tracking-wider text-text-muted">{label}</dt>
+      <dd className={cn('truncate text-[16px] text-text-primary', mono && 'font-mono text-[14px]')} title={hasValue(value) ? String(value) : undefined}>
         {hasValue(value) ? String(value) : '—'}
       </dd>
     </div>

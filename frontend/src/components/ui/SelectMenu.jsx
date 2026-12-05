@@ -31,7 +31,7 @@ export function SelectMenu({ value, onChange, options, label, className, align =
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-label={label}
-        className="flex h-8 w-full items-center gap-2 rounded-md border border-border-card bg-card px-2.5 text-xs text-text-secondary hover:bg-card-hover hover:text-text-primary"
+        className="flex h-8 w-full items-center gap-2 rounded-md border border-border-card bg-card px-2.5 text-[14px] text-text-secondary hover:bg-card-hover hover:text-text-primary"
       >
         <span className="truncate">{selected?.label}</span>
         <ChevronDown size={13} className="ml-auto shrink-0 text-text-muted" aria-hidden="true" />
@@ -53,7 +53,7 @@ export function SelectMenu({ value, onChange, options, label, className, align =
                 aria-selected={o.value === value}
                 onClick={() => { onChange(o.value); setOpen(false) }}
                 className={cn(
-                  'flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-xs',
+                  'flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-[14px]',
                   o.value === value ? 'text-accent' : 'text-text-secondary hover:bg-card-hover hover:text-text-primary',
                 )}
               >

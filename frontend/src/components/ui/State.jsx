@@ -10,8 +10,8 @@ export function EmptyState({ title, description, icon: Icon = Inbox, action, act
         <Icon size={18} aria-hidden="true" />
       </span>
       <div className="space-y-1">
-        <h3 className="text-sm font-semibold text-text-primary">{title}</h3>
-        {description && <p className="mx-auto max-w-sm text-xs leading-relaxed text-text-muted">{description}</p>}
+        <h3 className="text-[16px] font-semibold text-text-primary">{title}</h3>
+        {description && <p className="mx-auto max-w-md text-[14px] leading-relaxed text-text-muted">{description}</p>}
       </div>
       {action && actionLabel && (
         <Button variant="outline" size="sm" onClick={action}>
@@ -30,8 +30,8 @@ export function ErrorState({ title = 'Could not load', message, onRetry, classNa
         <AlertTriangle size={18} aria-hidden="true" />
       </span>
       <div className="space-y-1">
-        <h3 className="text-sm font-semibold text-text-primary">{title}</h3>
-        {message && <p className="mx-auto max-w-sm text-xs leading-relaxed text-[#fca5a5]">{message}</p>}
+        <h3 className="text-[16px] font-semibold text-text-primary">{title}</h3>
+        {message && <p className="mx-auto max-w-md text-[14px] leading-relaxed text-[#fca5a5]">{message}</p>}
       </div>
       {onRetry && (
         <Button variant="outline" size="sm" onClick={onRetry}>

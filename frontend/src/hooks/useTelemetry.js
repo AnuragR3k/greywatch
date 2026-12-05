@@ -17,6 +17,15 @@ import {
   fetchSuricataStatus,
   collectJournal,
   collectSuricata,
+  fetchAgents,
+  createAgent,
+  updateAgent,
+  deactivateAgent,
+  fetchAgentKeys,
+  createAgentKey,
+  revokeAgentKey,
+  rotateAgentKey,
+  fetchAuditLog,
 } from '@/lib/api/endpoints'
 
 export function useHealth() {
@@ -94,6 +103,62 @@ export function useSuricataStatus() {
   return useResource((o = {}) => fetchSuricataStatus({ signal: o.signal }), 'suricata:status')
 }
 
+/* ------------------------------------------------------------- admin reads */
+
+/**
+ * Paginated agent list. Fetches one extra row to know whether a next page
+ * exists without a separate total-count route.
+ */
+export function useAgents({ status, pageSize = 25, page = 1 } = {}) {
+  const offset = Math.max(page - 1, 0) * pageSize
+  const resource = useResource(
+    (o = {}) => fetchAgents({ status, limit: pageSize + 1, offset, signal: o.signal }),
+    `agents:${status ?? 'all'}:${pageSize}:${offset}`,
+  )
+  const rows = resource.data?.agents ?? null
+  return {
+    ...resource,
+    data: rows == null ? null : rows.slice(0, pageSize),
+    hasMore: (rows?.length ?? 0) > pageSize,
+    count: rows?.length ?? 0,
+  }
+}
+
+/** Keys for one agent. Disabled until an agent is selected. */
+export function useAgentKeys(agentId, { status } = {}) {
+  return useResource(
+    (o = {}) =>
+      agentId != null
+        ? fetchAgentKeys(agentId, { status, signal: o.signal })
+        : null,
+    `agent-keys:${agentId ?? 'none'}:${status ?? 'all'}`,
+    { immediate: agentId != null, enabled: agentId != null },
+  )
+}
+
+/** Paginated audit log, optionally scoped to one agent and event type. */
+export function useAuditLog({ agentId, eventType, pageSize = 25, page = 1 } = {}) {
+  const offset = Math.max(page - 1, 0) * pageSize
+  const resource = useResource(
+    (o = {}) =>
+      fetchAuditLog({
+        agentId,
+        eventType,
+        limit: pageSize + 1,
+        offset,
+        signal: o.signal,
+      }),
+    `audit:${agentId ?? 'all'}:${eventType ?? 'all'}:${pageSize}:${offset}`,
+  )
+  const rows = resource.data?.entries ?? null
+  return {
+    ...resource,
+    data: rows == null ? null : rows.slice(0, pageSize),
+    hasMore: (rows?.length ?? 0) > pageSize,
+    count: rows?.length ?? 0,
+  }
+}
+
 /* ------------------------------------------------------------- mutations */
 
 function useMutation(fn) {
@@ -142,4 +207,30 @@ export function useCollectJournal() {
 
 export function useCollectSuricata() {
   return useMutation(() => collectSuricata())
+}
+
+/* ---------------------------------------------------------- admin mutations */
+
+export function useCreateAgent() {
+  return useMutation((payload) => createAgent(payload))
+}
+
+export function useUpdateAgent() {
+  return useMutation((id, payload) => updateAgent(id, payload))
+}
+
+export function useDeactivateAgent() {
+  return useMutation((id, reason) => deactivateAgent(id, reason))
+}
+
+export function useCreateAgentKey() {
+  return useMutation((agentId, payload) => createAgentKey(agentId, payload))
+}
+
+export function useRevokeAgentKey() {
+  return useMutation((keyId, reason) => revokeAgentKey(keyId, reason))
+}
+
+export function useRotateAgentKey() {
+  return useMutation((keyId) => rotateAgentKey(keyId))
 }

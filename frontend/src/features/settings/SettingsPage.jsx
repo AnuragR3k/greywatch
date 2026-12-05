@@ -12,12 +12,12 @@ import { describeApiError } from '@/lib/api/errors'
 function Row({ label, value, tone, hint }) {
   return (
     <div className="flex flex-col gap-1 border-b border-border-card/60 py-3 last:border-b-0">
-      <div className="flex items-center gap-2">
-        <span className="text-xs font-medium text-text-primary">{label}</span>
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <span className="text-[14px] font-medium text-text-primary">{label}</span>
         {tone && <Badge tone={tone}>{value}</Badge>}
-        {!tone && value && <span className="font-mono text-xs text-text-secondary">{value}</span>}
+        {!tone && value && <span className="font-mono text-[14px] text-text-secondary">{value}</span>}
       </div>
-      {hint && <p className="text-[11px] leading-relaxed text-text-muted">{hint}</p>}
+      {hint && <p className="text-[15px] leading-relaxed text-text-muted">{hint}</p>}
     </div>
   )
 }
@@ -31,7 +31,7 @@ export function SettingsPage() {
     ? { tone: 'unavailable', label: 'Unavailable' }
     : health.loading && health.data == null
       ? { tone: 'unknown', label: 'Checking…' }
-      : health.data?.status === 'ok'
+      : health.data?.status === 'ok' || health.data?.ok === true
         ? { tone: 'healthy', label: 'Online' }
         : { tone: 'unavailable', label: 'Unreachable' }
 

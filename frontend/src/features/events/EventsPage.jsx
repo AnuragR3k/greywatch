@@ -5,6 +5,7 @@
 import { useMemo, useState } from 'react'
 import { ChevronDown, ScrollText } from 'lucide-react'
 import { useEvents } from '@/hooks/useTelemetry'
+import { readHashQuery } from '@/app/hashQuery'
 import { Panel } from '@/components/ui/Panel'
 import { Button } from '@/components/ui/Button'
 import { Badge, SeverityBadge } from '@/components/ui/Badge'
@@ -41,17 +42,17 @@ function EventRow({ event }) {
             type="button"
             onClick={() => setOpen((o) => !o)}
             aria-expanded={open}
-            className="flex items-center gap-1.5 font-mono text-[11px] text-text-secondary hover:text-text-primary"
+            className="flex items-center gap-1.5 font-mono text-[15px] text-text-secondary hover:text-text-primary"
           >
             <ChevronDown size={12} className={open ? 'rotate-180 transition-transform' : 'transition-transform'} aria-hidden="true" />
             {formatClock(event.timestamp)}
           </button>
         </td>
         <td className="px-2 py-2.5"><Badge tone={eventSourceTone(event.source)}>{eventSourceLabel(event.source)}</Badge></td>
-        <td className="px-2 py-2.5"><span className="font-mono text-[11px] text-text-primary">{formatHost(event.host)}</span></td>
+        <td className="px-2 py-2.5"><span className="font-mono text-[15px] text-text-primary">{formatHost(event.host)}</span></td>
         <td className="px-2 py-2.5"><SeverityBadge severity={cat.tone === 'critical' ? 'critical' : 'info'} label={cat.category} /></td>
-        <td className="hidden px-2 py-2.5 md:table-cell"><span className="font-mono text-[11px] text-text-secondary">{hasValue(event.event_type) ? event.event_type : '—'}</span></td>
-        <td className="px-4 py-2.5"><span className="block max-w-[28rem] truncate text-[11px] text-text-secondary" title={eventPreview(event)}>{eventPreview(event)}</span></td>
+        <td className="hidden px-2 py-2.5 md:table-cell"><span className="font-mono text-[15px] text-text-secondary">{hasValue(event.event_type) ? event.event_type : '—'}</span></td>
+        <td className="px-4 py-2.5"><span className="block max-w-[28rem] truncate text-[15px] text-text-secondary" title={eventPreview(event)}>{eventPreview(event)}</span></td>
       </tr>
       {open && (
         <tr className="bg-background/50">
@@ -60,8 +61,8 @@ function EventRow({ event }) {
               <FieldGrid fields={fields} />
               {raw && (
                 <div className="mt-3">
-                  <div className="mb-1 text-[10px] uppercase tracking-wider text-text-muted">Raw record</div>
-                  <pre className="max-h-60 overflow-auto whitespace-pre-wrap break-words rounded border border-border-card bg-background/60 p-2.5 font-mono text-[11px] leading-relaxed text-text-secondary">{raw}</pre>
+                  <div className="mb-1 text-[14px] uppercase tracking-wider text-text-muted">Raw record</div>
+                  <pre className="max-h-60 overflow-auto whitespace-pre-wrap break-words rounded border border-border-card bg-background/60 p-2.5 font-mono text-[15px] leading-relaxed text-text-secondary">{raw}</pre>
                 </div>
               )}
             </div>
@@ -74,14 +75,28 @@ function EventRow({ event }) {
 
 export function EventsPage() {
   const { data: events, loading, error, refetch } = useEvents({ limit: 500 })
-  const [search, setSearch] = useState('')
-  const [sourceFilter, setSourceFilter] = useState('all')
-  const [typeFilter, setTypeFilter] = useState('all')
-  const [timeRange, setTimeRange] = useState('24h')
+  const [initialQuery] = useState(() => readHashQuery())
+  const [search, setSearch] = useState(() => initialQuery.get('q') || '')
+  const [sourceFilter, setSourceFilter] = useState(() => initialQuery.get('source') || 'all')
+  const [typeFilter, setTypeFilter] = useState(() => initialQuery.get('type') || 'all')
+  const [timeRange, setTimeRange] = useState(() => {
+    const requested = initialQuery.get('range')
+    return TIME_RANGES.some((range) => range.value === requested) ? requested : '24h'
+  })
+  const [customWindow, setCustomWindow] = useState(() => {
+    const from = Number(initialQuery.get('from'))
+    const to = Number(initialQuery.get('to'))
+    return Number.isFinite(from) && Number.isFinite(to) && to > from ? { from, to } : null
+  })
   const [page, setPage] = useState(1)
 
   const [now] = useState(() => Date.now())
   const rangeMs = TIME_RANGES.find((r) => r.value === timeRange)?.ms ?? null
+  const clearWindow = () => {
+    setCustomWindow(null)
+    setTimeRange('24h')
+    setPage(1)
+  }
 
   const typeOptions = useMemo(() => {
     const counts = new Map()
@@ -94,12 +109,13 @@ export function EventsPage() {
 
   const filtered = useMemo(() => {
     const term = search.trim().toLowerCase()
-    const cutoff = rangeMs != null ? now - rangeMs : null
+    const cutoff = customWindow ? customWindow.from : rangeMs != null ? now - rangeMs : null
+    const upper = customWindow ? customWindow.to : now
     return (events || [])
       .filter((e) => {
         if (cutoff != null) {
           const t = Date.parse(e.timestamp)
-          if (Number.isNaN(t) || t < cutoff || t > now) return false
+          if (Number.isNaN(t) || t < cutoff || t > upper) return false
         }
         if (sourceFilter !== 'all' && eventSourceKey(e.source) !== sourceFilter) return false
         if (typeFilter !== 'all' && categorizeEvent(e.event_type).category !== typeFilter) return false
@@ -107,7 +123,7 @@ export function EventsPage() {
         return true
       })
       .sort((a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp))
-  }, [events, search, sourceFilter, typeFilter, rangeMs, now])
+  }, [events, search, sourceFilter, typeFilter, rangeMs, now, customWindow])
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
   const currentPage = Math.min(page, totalPages)
@@ -126,7 +142,20 @@ export function EventsPage() {
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex flex-wrap items-center gap-2">
-          <SelectMenu label="Time range" value={timeRange} onChange={(v) => { setTimeRange(v); setPage(1) }} options={TIME_RANGES} className="w-40" />
+          {customWindow ? (
+            <span className="flex h-8 items-center gap-2 rounded-md border border-accent/30 bg-accent/[0.06] px-3 text-[15px] text-text-primary">
+              <span className="font-mono text-[14px]">
+                {new Date(customWindow.from).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false })}
+                {' – '}
+                {new Date(customWindow.to).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })}
+              </span>
+              <button type="button" onClick={clearWindow} className="text-[14px] font-medium text-accent hover:text-accent-lime">
+                Clear
+              </button>
+            </span>
+          ) : (
+            <SelectMenu label="Time range" value={timeRange} onChange={(v) => { setTimeRange(v); setPage(1) }} options={TIME_RANGES} className="w-40" />
+          )}
           <SelectMenu label="Event type" value={typeFilter} onChange={(v) => { setTypeFilter(v); setPage(1) }} options={typeOptions} className="w-44" />
           <SelectMenu label="Source" value={sourceFilter} onChange={(v) => { setSourceFilter(v); setPage(1) }} options={sourceOptions} className="w-40" />
           <input
@@ -135,10 +164,10 @@ export function EventsPage() {
             onChange={(e) => { setSearch(e.target.value); setPage(1) }}
             placeholder="Search events…"
             aria-label="Search events"
-            className="h-8 w-full min-w-[200px] rounded-md border border-border-card bg-card px-3 text-xs text-text-primary placeholder:text-text-muted outline-none focus:border-accent sm:w-64"
+            className="h-8 w-full min-w-[200px] rounded-md border border-border-card bg-card px-3 text-[14px] text-text-primary placeholder:text-text-muted outline-none focus:border-accent sm:w-64"
           />
         </div>
-        <div className="text-[11px] text-text-muted">
+        <div className="text-[15px] text-text-muted">
           {filtered.length} of {(events || []).length} · filters applied client-side over retrieved events
         </div>
       </div>
@@ -160,9 +189,9 @@ export function EventsPage() {
       ) : (
         <Panel>
           <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-sm">
+            <table className="w-full border-collapse text-[16px]">
               <thead>
-                <tr className="border-b border-border-card bg-raised/40 text-left text-[10px] uppercase tracking-wider text-text-muted">
+                <tr className="border-b border-border-card bg-raised/40 text-left text-[14px] uppercase tracking-wider text-text-muted">
                   <th className="px-4 py-2.5 font-semibold">Time</th>
                   <th className="px-2 py-2.5 font-semibold">Source</th>
                   <th className="px-2 py-2.5 font-semibold">Host</th>
@@ -179,7 +208,7 @@ export function EventsPage() {
           {totalPages > 1 && (
             <div className="flex items-center justify-between border-t border-border-card px-4 py-2.5">
               <Button variant="outline" size="sm" disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}>Previous</Button>
-              <span className="text-[11px] text-text-muted">Page {currentPage} of {totalPages}</span>
+              <span className="text-[15px] text-text-muted">Page {currentPage} of {totalPages}</span>
               <Button variant="outline" size="sm" disabled={currentPage === totalPages} onClick={() => setPage(currentPage + 1)}>Next</Button>
             </div>
           )}

@@ -1,44 +1,80 @@
-// KPI grid. Values come from real data; an unavailable metric renders "—"
-// (never 0), and a first load renders a skeleton.
+// KPI tiles. Values are real or explicitly unavailable; deltas only render when
+// the loaded window actually covers the previous comparison period.
 
-import { Activity, ShieldAlert, ShieldCheck, Siren } from 'lucide-react'
+import { ArrowUpRight } from 'lucide-react'
 import { Panel } from '@/components/ui/Panel'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { CountUp } from '@/components/motion/CountUp'
+import { compactNumber } from '@/lib/format/overview'
 import { cn } from '@/lib/utils'
 
-function KpiCard({ icon: Icon, label, subtitle, metric, accent }) {
+function Delta({ value }) {
+  if (value == null) return null
+  const up = value >= 0
   return (
-    <Panel className="p-4">
-      <div className="flex items-start gap-3">
-        <span className={cn('flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-raised', accent)}>
-          <Icon size={16} aria-hidden="true" />
+    <span
+      className={cn(
+        'inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[14px] font-semibold tabular-nums',
+        up ? 'bg-accent-lime/10 text-accent-lime' : 'bg-severity-critical/10 text-severity-critical',
+      )}
+      title={`${up ? 'Up' : 'Down'} ${Math.abs(value)}% versus the previous 24 hours`}
+    >
+      <span aria-hidden="true">{up ? '↑' : '↓'}</span>
+      {Math.abs(value)}%
+    </span>
+  )
+}
+
+function KpiCard({ icon: Icon, label, metric, note, delta, href, accent }) {
+  const value = metric?.value
+  const loading = metric?.loading
+  const unavailable = metric?.unavailable
+
+  return (
+    <Panel className="relative flex flex-col p-3">
+      <div className="flex items-start justify-between gap-2">
+        <span className={cn('flex h-6 w-6 items-center justify-center rounded-md border border-white/[0.06] bg-white/[0.03]', accent)}>
+          <Icon size={13} strokeWidth={2} aria-hidden="true" />
         </span>
-        <div className="min-w-0 flex-1">
-          <p className="text-[11px] font-medium uppercase tracking-wider text-text-muted">{label}</p>
-          {metric.loading ? (
-            <Skeleton className="mt-1.5 h-7 w-16" />
-          ) : (
-            <p className="mt-0.5 text-2xl font-semibold leading-none tracking-tight text-text-primary">
-              <CountUp value={metric.value} fallback="—" />
-            </p>
-          )}
-          <p className="mt-1 truncate text-[11px] text-text-muted">
-            {metric.unavailable ? 'Unavailable — API did not respond' : subtitle}
-          </p>
-        </div>
+        {href && (
+          <a
+            href={href}
+            aria-label={`Open ${label}`}
+            className="flex h-6 w-6 items-center justify-center rounded-full text-text-muted transition-colors hover:bg-white/[0.05] hover:text-text-primary"
+          >
+            <ArrowUpRight size={13} aria-hidden="true" />
+          </a>
+        )}
       </div>
+
+      <p className="mt-2.5 truncate text-[14px] font-medium uppercase tracking-[0.13em] text-text-muted">{label}</p>
+
+      <div className="mt-1 flex items-end gap-2">
+        {loading ? (
+          <Skeleton className="h-8 w-20" />
+        ) : unavailable ? (
+          <span className="text-[40px] font-semibold leading-none tracking-tight text-text-muted">—</span>
+        ) : (
+          <span className="text-[40px] font-semibold leading-none tracking-tight text-text-primary">
+            <CountUp value={value} format={compactNumber} />
+          </span>
+        )}
+        {!loading && !unavailable && <Delta value={delta} />}
+      </div>
+
+      <p className="mt-1 truncate text-[15px] text-text-muted" title={note}>
+        {unavailable ? 'API did not respond' : note || 'Live from local API'}
+      </p>
     </Panel>
   )
 }
 
 export function KpiGrid({ metrics }) {
   return (
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-      <KpiCard icon={Activity} label="Total events" subtitle="Most recent 200 events" metric={metrics.totalEvents} accent="text-severity-info" />
-      <KpiCard icon={ShieldAlert} label="Open alerts" subtitle="Requiring investigation" metric={metrics.openAlerts} accent="text-severity-medium" />
-      <KpiCard icon={Siren} label="High severity" subtitle="Open high / critical alerts" metric={metrics.highSeverity} accent="text-severity-critical" />
-      <KpiCard icon={ShieldCheck} label="Active detections" subtitle="Distinct rules firing" metric={metrics.detections} accent="text-accent" />
+    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      {metrics.map((item) => (
+        <KpiCard key={item.label} {...item} />
+      ))}
     </div>
   )
 }

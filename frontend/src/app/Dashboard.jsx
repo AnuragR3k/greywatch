@@ -1,7 +1,7 @@
 // Dashboard container: owns shell-level state (open-alert badge, API status,
 // refresh) and renders the view for the current route.
 
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useState } from 'react'
 import { Shell } from '@/components/layout/Shell'
 import { NAV_ITEMS, navItemForPath } from './routes'
 import { useAlerts, useHealth } from '@/hooks/useTelemetry'
@@ -11,6 +11,7 @@ import { IncidentsPage } from '@/features/incidents/IncidentsPage'
 import { EventsPage } from '@/features/events/EventsPage'
 import { JournalPage } from '@/features/collectors/JournalPage'
 import { SuricataPage } from '@/features/collectors/SuricataPage'
+import { AgentsPage } from '@/features/agents/AgentsPage'
 import { SettingsPage } from '@/features/settings/SettingsPage'
 
 function renderView(path, onNavigate) {
@@ -19,6 +20,7 @@ function renderView(path, onNavigate) {
   if (path.startsWith('/dashboard/events')) return <EventsPage />
   if (path.startsWith('/dashboard/journal')) return <JournalPage />
   if (path.startsWith('/dashboard/suricata')) return <SuricataPage />
+  if (path.startsWith('/dashboard/agents')) return <AgentsPage />
   if (path.startsWith('/dashboard/settings')) return <SettingsPage />
   return <OverviewPage onNavigate={onNavigate} />
 }
@@ -27,15 +29,11 @@ export function Dashboard({ path, navigate }) {
   const [refreshing, setRefreshing] = useState(false)
 
   // Shared, de-duplicated reads: the open-alert badge and the API status pill.
-  const { data: alerts } = useAlerts({ status: 'all', limit: 100 })
+  // Use the server-side total so the badge is correct beyond one page of rows.
+  const { total: openAlerts } = useAlerts({ status: 'open', limit: 1 })
   const { data: health, loading: healthLoading } = useHealth()
 
-  const openAlerts = useMemo(
-    () => (alerts ? alerts.filter((a) => a.status === 'open').length : 0),
-    [alerts],
-  )
-
-  const apiState = health?.status === 'ok'
+  const apiState = health?.status === 'ok' || health?.ok === true
     ? 'healthy'
     : healthLoading && health == null
       ? 'unknown'

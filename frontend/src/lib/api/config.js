@@ -70,10 +70,29 @@ export const API_PATHS = {
   incidentDetail: (id) => `/api/v1/incidents/${id}`,
   acknowledgeIncident: (id) => `/api/v1/incidents/${id}/acknowledge`,
   resolveIncident: (id) => `/api/v1/incidents/${id}/resolve`,
+  adminAgents: '/api/v1/admin/agents',
+  adminAgent: (id) => `/api/v1/admin/agents/${id}`,
+  adminAgentKeys: (id) => `/api/v1/admin/agents/${id}/keys`,
+  adminAgentDeactivate: (id) => `/api/v1/admin/agents/${id}/deactivate`,
+  adminKeyRevoke: (id) => `/api/v1/admin/keys/${id}/revoke`,
+  adminKeyRotate: (id) => `/api/v1/admin/keys/${id}/rotate`,
+  adminAuditLog: '/api/v1/admin/audit-log',
 }
 
 export const ALERT_STATUSES = ['open', 'closed', 'all']
 export const INCIDENT_STATUSES = ['open', 'acknowledged', 'resolved', 'all']
+export const AGENT_STATUSES = ['active', 'inactive', 'revoked']
+export const KEY_STATUSES = ['active', 'revoked', 'expired']
+export const AUDIT_EVENT_TYPES = [
+  'agent_created',
+  'agent_updated',
+  'agent_deactivated',
+  'key_generated',
+  'key_revoked',
+  'key_rotated',
+  'key_rehashed',
+  'auth_failure',
+]
 export const DEFAULT_LIMIT = 100
 export const MAX_LIMIT = 500
 export const POLL_INTERVAL_MS = 15000

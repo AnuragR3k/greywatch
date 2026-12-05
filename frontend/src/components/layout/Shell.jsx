@@ -1,15 +1,8 @@
-// Application shell: fixed-width sidebar + flexible main column.
-//
-// Layout contract (verified by measurement at 1440/1920/320):
-//   * the sidebar is a fixed ~240px rail on desktop and an off-canvas drawer
-//     below the lg breakpoint;
-//   * the main column is `flex-1 min-w-0` and takes ALL remaining width — there
-//     is deliberately no max-width on the shell or the dashboard content;
-//   * the toolbar spans the full main column and the content scrolls beneath.
+// Application shell: a rounded instrument frame with a horizontal header and a
+// single flexible content column. There is no navigation rail — sections live in
+// the top bar, and every page except Overview gets its heading here.
 
-import { useCallback, useState } from 'react'
 import { ErrorBoundary } from '@/components/ui/ErrorBoundary'
-import { Sidebar } from './Sidebar'
 import { TopBar } from './TopBar'
 
 export function Shell({
@@ -24,51 +17,29 @@ export function Shell({
   refreshing = false,
   children,
 }) {
-  const [collapsed, setCollapsed] = useState(false)
-  const [mobileOpen, setMobileOpen] = useState(false)
-
-  const handleNavigate = useCallback((path) => {
-    onNavigate(path)
-    setMobileOpen(false)
-  }, [onNavigate])
+  const isOverview = activePath === '/dashboard'
 
   return (
-    <div className="flex h-screen w-full overflow-hidden bg-background text-text-primary">
-      <Sidebar
-        navItems={navItems}
-        activePath={activePath}
-        collapsed={collapsed}
-        onCollapse={setCollapsed}
-        onNavigate={handleNavigate}
-        openAlerts={openAlerts}
-        apiState={apiState}
-        mobileOpen={mobileOpen}
-        onMobileClose={() => setMobileOpen(false)}
-      />
-
-      {mobileOpen && (
-        <button
-          type="button"
-          aria-label="Close navigation"
-          onClick={() => setMobileOpen(false)}
-          className="fixed inset-0 z-30 bg-black/60 backdrop-blur-sm lg:hidden"
-        />
-      )}
-
-      <div className="flex min-w-0 flex-1 flex-col">
+    <div className="gw-app h-screen w-full overflow-hidden bg-background lg:p-3">
+      <div className="gw-app-frame flex h-full w-full flex-col overflow-hidden border-white/[0.06] lg:rounded-[22px] lg:border">
         <TopBar
-          title={title}
-          subtitle={subtitle}
-          apiState={apiState}
+          navItems={navItems}
           activePath={activePath}
+          onNavigate={onNavigate}
+          openAlerts={openAlerts}
+          apiState={apiState}
           onRefresh={onRefresh}
           refreshing={refreshing}
-          onMenuToggle={() => setMobileOpen((o) => !o)}
-          mobileOpen={mobileOpen}
         />
+
         <main className="min-w-0 flex-1 overflow-y-auto">
-          {/* No max-width: the dashboard content uses the full main width. */}
-          <div className="w-full p-4 lg:p-6">
+          <div className="mx-auto w-full max-w-[1480px] px-4 py-5 sm:px-6 lg:px-8 lg:py-6">
+            {!isOverview && (
+              <div className="mb-5">
+                <h1 className="text-[30px] font-semibold leading-tight tracking-[-0.02em] text-text-primary">{title}</h1>
+                {subtitle && <p className="mt-1 text-[16px] text-text-muted">{subtitle}</p>}
+              </div>
+            )}
             <ErrorBoundary>{children}</ErrorBoundary>
           </div>
         </main>

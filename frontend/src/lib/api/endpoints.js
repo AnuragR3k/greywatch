@@ -1,7 +1,7 @@
 // Domain-level API calls. Each maps to a verified backend route and returns
 // normalized data (arrays for collections, objects for single resources).
 
-import { get, post } from './client'
+import { get, post, request } from './client'
 import { API_PATHS, ALERT_STATUSES, DEFAULT_LIMIT, INCIDENT_STATUSES, MAX_LIMIT } from './config'
 
 const clampLimit = (n) => Math.min(Math.max(Number(n) || DEFAULT_LIMIT, 1), MAX_LIMIT)
@@ -112,4 +112,92 @@ export function fetchSuricataStatus(options = {}) {
 /* POST /api/v1/suricata/collect */
 export function collectSuricata(options = {}) {
   return post(API_PATHS.suricataCollect, null, options)
+}
+
+/* ----------------------------------------------------------- admin / agents */
+
+/* GET /api/v1/admin/agents?status=&limit=&offset= -> { count, agents[] } */
+export async function fetchAgents({
+  status,
+  limit = DEFAULT_LIMIT,
+  offset = 0,
+  signal,
+} = {}) {
+  const params = new URLSearchParams({
+    limit: String(clampLimit(limit)),
+    offset: String(Math.max(Number(offset) || 0, 0)),
+  })
+  if (status) params.set('status', status)
+  const data = await get(`${API_PATHS.adminAgents}?${params}`, { signal })
+  return {
+    count: Number.isFinite(Number(data?.count)) ? Number(data.count) : 0,
+    agents: Array.isArray(data?.agents) ? data.agents : [],
+  }
+}
+
+/* POST /api/v1/admin/agents { name, display_name?, description? } */
+export function createAgent(payload, options = {}) {
+  return post(API_PATHS.adminAgents, payload, options)
+}
+
+/* PATCH /api/v1/admin/agents/{id} { display_name?, description? } */
+export function updateAgent(id, payload, options = {}) {
+  return request(API_PATHS.adminAgent(id), {
+    ...options,
+    method: 'PATCH',
+    body: payload,
+  }).then((res) => res.data)
+}
+
+/* POST /api/v1/admin/agents/{id}/deactivate { reason } */
+export function deactivateAgent(id, reason, options = {}) {
+  return post(API_PATHS.adminAgentDeactivate(id), { reason }, options)
+}
+
+/* GET /api/v1/admin/agents/{id}/keys?status= -> { count, keys[] } */
+export async function fetchAgentKeys(agentId, { status, signal } = {}) {
+  const params = new URLSearchParams()
+  if (status) params.set('status', status)
+  const query = params.toString()
+  const data = await get(`${API_PATHS.adminAgentKeys(agentId)}${query ? `?${query}` : ''}`, { signal })
+  return {
+    count: Number.isFinite(Number(data?.count)) ? Number(data.count) : 0,
+    keys: Array.isArray(data?.keys) ? data.keys : [],
+  }
+}
+
+/* POST /api/v1/admin/agents/{id}/keys { name?, expires_at? } -> plaintext once */
+export function createAgentKey(agentId, payload, options = {}) {
+  return post(API_PATHS.adminAgentKeys(agentId), payload, options)
+}
+
+/* POST /api/v1/admin/keys/{id}/revoke { reason } */
+export function revokeAgentKey(keyId, reason, options = {}) {
+  return post(API_PATHS.adminKeyRevoke(keyId), { reason }, options)
+}
+
+/* POST /api/v1/admin/keys/{id}/rotate -> plaintext once */
+export function rotateAgentKey(keyId, options = {}) {
+  return post(API_PATHS.adminKeyRotate(keyId), null, options)
+}
+
+/* GET /api/v1/admin/audit-log?agent_id=&event_type=&limit=&offset= */
+export async function fetchAuditLog({
+  agentId,
+  eventType,
+  limit = DEFAULT_LIMIT,
+  offset = 0,
+  signal,
+} = {}) {
+  const params = new URLSearchParams({
+    limit: String(clampLimit(limit)),
+    offset: String(Math.max(Number(offset) || 0, 0)),
+  })
+  if (agentId != null) params.set('agent_id', String(agentId))
+  if (eventType) params.set('event_type', eventType)
+  const data = await get(`${API_PATHS.adminAuditLog}?${params}`, { signal })
+  return {
+    count: Number.isFinite(Number(data?.count)) ? Number(data.count) : 0,
+    entries: Array.isArray(data?.entries) ? data.entries : [],
+  }
 }

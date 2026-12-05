@@ -43,7 +43,7 @@ export function JournalPage() {
 
       <Panel>
         <PanelHeader title="About this integration" icon={BookLock} />
-        <div className="flex flex-col gap-3 p-4 text-xs leading-relaxed text-text-secondary">
+        <div className="flex flex-col gap-3 p-4 text-[14px] leading-relaxed text-text-secondary">
           <p>
             Greywatch reads authentication events straight from the systemd journal
             (<code className="font-mono text-text-primary">journalctl -o json</code>) using a
@@ -51,7 +51,7 @@ export function JournalPage() {
           </p>
           <p>The collector is <span className="text-text-primary">disabled by default</span> and stores events as <span className="font-mono text-text-primary">source=journal</span>.</p>
           <div>
-            <div className="mb-1.5 text-[10px] uppercase tracking-wider text-text-muted">Normalized event types</div>
+            <div className="mb-1.5 text-[14px] uppercase tracking-wider text-text-muted">Normalized event types</div>
             <ul className="space-y-1">
               <li className="font-mono text-text-primary">ssh_login_failed · ssh_invalid_user · ssh_login_success</li>
               <li className="font-mono text-text-primary">sudo_command · sudo_session_opened / closed</li>

@@ -80,7 +80,7 @@ export function IncidentDetailDrawer({ incidentId, onClose, onStatusChange }) {
       ) : incident ? (
         <div className="flex flex-col gap-5">
           {incident.description && (
-            <p className="rounded-md border border-border-card bg-background/40 p-3 text-xs leading-relaxed text-text-secondary">
+            <p className="rounded-md border border-border-card bg-background/40 p-3 text-[14px] leading-relaxed text-text-secondary">
               {incident.description}
             </p>
           )}
@@ -101,12 +101,12 @@ export function IncidentDetailDrawer({ incidentId, onClose, onStatusChange }) {
 
           <div>
             <div className="mb-2 flex items-center justify-between">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-text-muted">
+              <h3 className="text-[14px] font-semibold uppercase tracking-wider text-text-muted">
                 Related events ({related.length})
               </h3>
             </div>
             {related.length === 0 ? (
-              <p className="rounded-md border border-border-card bg-background/40 p-3 text-xs text-text-muted">
+              <p className="rounded-md border border-border-card bg-background/40 p-3 text-[14px] text-text-muted">
                 No related events recorded for this incident.
               </p>
             ) : (
@@ -116,11 +116,11 @@ export function IncidentDetailDrawer({ incidentId, onClose, onStatusChange }) {
                   return (
                     <li key={ev.id} className="rounded-md border border-border-card bg-background/40 p-3">
                       <div className="mb-1.5 flex flex-wrap items-center gap-2">
-                        <span className="font-mono text-[11px] text-text-secondary">{formatDateTime(ev.timestamp)}</span>
+                        <span className="font-mono text-[15px] text-text-secondary">{formatDateTime(ev.timestamp)}</span>
                         <Badge tone={eventSourceTone(ev.source)}>{eventSourceLabel(ev.source)}</Badge>
                         <Badge tone={cat.tone === 'critical' ? 'critical' : 'info'}>{cat.category}</Badge>
                       </div>
-                      <pre className="max-h-40 overflow-auto whitespace-pre-wrap break-words font-mono text-[11px] leading-relaxed text-text-secondary">{eventPreview(ev)}</pre>
+                      <pre className="max-h-40 overflow-auto whitespace-pre-wrap break-words font-mono text-[15px] leading-relaxed text-text-secondary">{eventPreview(ev)}</pre>
                     </li>
                   )
                 })}
@@ -157,7 +157,7 @@ export function IncidentDetailDrawer({ incidentId, onClose, onStatusChange }) {
         }
       >
         {(acknowledgeIncident.error || resolveIncident.error) && (
-          <p className="text-xs text-[#fca5a5]">{describeApiError(acknowledgeIncident.error || resolveIncident.error)}</p>
+          <p className="text-[14px] text-[#fca5a5]">{describeApiError(acknowledgeIncident.error || resolveIncident.error)}</p>
         )}
       </Dialog>
     </Drawer>

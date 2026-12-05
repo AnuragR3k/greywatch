@@ -1,11 +1,8 @@
 // Marketing landing page. Expressive where the dashboard is restrained.
 // The embedded SOC preview is a clearly-labelled sample (see SocPreview.jsx).
 
-import { useEffect, useState } from 'react'
 import { ArrowRight, BookLock, Radar, ShieldCheck, Terminal } from 'lucide-react'
 import { GithubIcon } from '@/components/icons/GithubIcon'
-import { GreywatchMark } from '@/components/icons/GreywatchMark'
-import PillNav from '@/components/navigation/PillNav'
 import { SmoothScroll } from '@/components/motion/SmoothScroll'
 import { AnimatedContent } from '@/components/motion/AnimatedContent'
 import { SpotlightCard } from '@/components/motion/SpotlightCard'
@@ -13,16 +10,6 @@ import GradientASCII from '@/components/motion/GradientASCII'
 import { SocPreview } from './SocPreview'
 
 const GITHUB_URL = 'https://github.com/AnuragR3k/greywatch'
-
-// In-page sections. Kept as real anchors (no dead links); the active item is
-// driven by the scroll-spy in <Nav>.
-const LANDING_SECTIONS = ['top', 'features', 'integrations', 'architecture']
-const LANDING_NAV = [
-  { label: 'Overview', href: '#top' },
-  { label: 'Features', href: '#features' },
-  { label: 'Integrations', href: '#integrations' },
-  { label: 'Architecture', href: '#architecture' },
-]
 
 const FEATURES = [
   { icon: Terminal, title: 'Unified event pipeline', body: 'Journal, Suricata EVE, and HTTP-ingested logs are normalized into one queryable event stream with provenance.' },
@@ -51,90 +38,10 @@ const WORKFLOW = [
   { step: '04', title: 'Investigate', body: 'Analysts review evidence and resolve alerts from the dashboard.' },
 ]
 
-function Nav({ onEnterDashboard }) {
-  const [scrolled, setScrolled] = useState(false)
-  const [activeHref, setActiveHref] = useState('#top')
-
-  // Single passive listener drives both the frosted-on-scroll surface and the
-  // section scroll-spy that highlights the active pill item.
-  useEffect(() => {
-    const onScroll = () => {
-      setScrolled(window.scrollY > 8)
-      let current = LANDING_SECTIONS[0]
-      for (const id of LANDING_SECTIONS) {
-        const el = document.getElementById(id)
-        if (el && el.getBoundingClientRect().top <= 96) current = id
-      }
-      setActiveHref(`#${current}`)
-    }
-    onScroll()
-    window.addEventListener('scroll', onScroll, { passive: true })
-    window.addEventListener('resize', onScroll)
-    return () => {
-      window.removeEventListener('scroll', onScroll)
-      window.removeEventListener('resize', onScroll)
-    }
-  }, [])
-
-  return (
-    <header
-      className={`fixed inset-x-0 top-0 z-40 border-b transition-[background-color,backdrop-filter,border-color] duration-300 ${
-        scrolled ? 'border-border-card bg-[#0a0d10]/80 backdrop-blur-md' : 'border-transparent bg-transparent'
-      }`}
-    >
-      <div className="mx-auto flex h-16 w-full max-w-[1360px] items-center gap-3 px-5 lg:px-10">
-        <div className="min-w-0 flex-1">
-          <PillNav
-            logo={<GreywatchMark size={22} />}
-            logoAlt="Greywatch home"
-            logoHref="#top"
-            items={LANDING_NAV}
-            activeHref={activeHref}
-            onItemClick={(item) => setActiveHref(item.href)}
-            theme="dark"
-            layout="split"
-            surface="glass"
-            size="md"
-            itemStyle="pill"
-            hoverEffect="fill"
-            indicator="dot"
-            barColor="rgba(17, 22, 27, 0.72)"
-            highlightColor="#34d399"
-            bounce={0.3}
-            stretch={0.5}
-            collapse="auto"
-            intro
-            ariaLabel="Sections"
-          />
-        </div>
-        <div className="flex shrink-0 items-center gap-2">
-          <a
-            href={GITHUB_URL}
-            target="_blank"
-            rel="noreferrer"
-            className="hidden items-center gap-1.5 rounded-md border border-border-card px-3 py-1.5 text-xs font-medium text-text-secondary hover:bg-card-hover hover:text-text-primary sm:flex"
-          >
-            <GithubIcon size={13} /> GitHub
-          </a>
-          <button
-            type="button"
-            onClick={onEnterDashboard}
-            className="rounded-md bg-accent px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap text-[#04140c] hover:bg-accent-strong"
-          >
-            Launch dashboard
-          </button>
-        </div>
-      </div>
-    </header>
-  )
-}
-
 export function LandingPage({ onEnterDashboard }) {
   return (
     <SmoothScroll>
       <div className="min-h-screen bg-background text-text-primary">
-        <Nav onEnterDashboard={onEnterDashboard} />
-
         {/* Hero */}
         <section id="top" className="gw-grid-bg relative overflow-hidden">
           <div className="pointer-events-none absolute inset-0" aria-hidden="true">

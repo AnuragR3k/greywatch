@@ -1,4 +1,5 @@
 import { cn } from '@/lib/utils'
+import { normalizeSeverity } from '@/lib/format/telemetry'
 
 // Tone -> tailwind classes. Kept in one place so severity and status badges
 // stay visually consistent everywhere. Color is never the only signal: every
@@ -9,7 +10,7 @@ const TONE = {
   medium: 'bg-[#78350f]/25 text-[#fcd34d] border-[#78350f]/50',
   low: 'bg-[#0c4a6e]/30 text-[#7dd3fc] border-[#0c4a6e]/50',
   info: 'bg-[#1e3a5f]/30 text-[#93c5fd] border-[#1e3a5f]/50',
-  healthy: 'bg-[#064e3b]/30 text-[#6ee7b7] border-[#064e3b]/50',
+  healthy: 'bg-[#365314]/30 text-[#bef264] border-[#365314]/50',
   degraded: 'bg-[#78350f]/25 text-[#fcd34d] border-[#78350f]/50',
   disabled: 'bg-[#334155]/25 text-[#94a3b8] border-[#334155]/50',
   unavailable: 'bg-[#7f1d1d]/25 text-[#fca5a5] border-[#7f1d1d]/50',
@@ -39,7 +40,7 @@ export function Badge({ tone = 'neutral', className, children, ...props }) {
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide whitespace-nowrap',
+        'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[14px] font-semibold uppercase tracking-wide whitespace-nowrap',
         toneClasses(tone),
         className,
       )}
@@ -51,8 +52,11 @@ export function Badge({ tone = 'neutral', className, children, ...props }) {
 }
 
 export function SeverityBadge({ severity = 'unknown', label, className }) {
-  const tone = String(severity || 'unknown').toLowerCase()
-  const text = label || String(severity || 'unrated').replace(/_/g, ' ')
+  const raw = String(severity || 'unrated').replace(/_/g, ' ')
+  const normalized = normalizeSeverity(severity)
+  // Suricata stores numeric tiers; show the mapped severity word instead of "2".
+  const tone = normalized !== 'unknown' ? normalized : raw.toLowerCase()
+  const text = label || (normalized !== 'unknown' ? normalized : raw)
   return (
     <Badge tone={tone} className={className} title={`Severity: ${text}`}>
       {text}

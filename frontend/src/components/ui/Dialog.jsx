@@ -35,8 +35,8 @@ export function Dialog({ open, onClose, title, description, children, footer, si
       >
         <div className="flex items-start gap-3 border-b border-border-card px-4 py-3">
           <div className="min-w-0 flex-1">
-            <h2 className="text-sm font-semibold text-text-primary">{title}</h2>
-            {description && <p className="mt-1 text-xs leading-relaxed text-text-secondary">{description}</p>}
+            <h2 className="text-[16px] font-semibold text-text-primary">{title}</h2>
+            {description && <p className="mt-1 text-[14px] leading-relaxed text-text-secondary">{description}</p>}
           </div>
           <button
             type="button"

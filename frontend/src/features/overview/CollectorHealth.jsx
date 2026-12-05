@@ -36,46 +36,46 @@ function CollectorSummary({ title, icon, status, loading, error, onRetry, disabl
       <div className="p-4">
         <dl className="grid grid-cols-2 gap-3">
           <div>
-            <dt className="text-[10px] uppercase tracking-wider text-text-muted">Events ingested</dt>
-            <dd className="font-mono text-sm text-text-primary">{ingested == null ? '—' : ingested.toLocaleString()}</dd>
+            <dt className="text-[14px] uppercase tracking-wider text-text-muted">Events ingested</dt>
+            <dd className="font-mono text-[16px] text-text-primary">{ingested == null ? '—' : ingested.toLocaleString()}</dd>
           </div>
           <div>
-            <dt className="text-[10px] uppercase tracking-wider text-text-muted">Records seen</dt>
-            <dd className="font-mono text-sm text-text-primary">{seen == null ? '—' : seen.toLocaleString()}</dd>
+            <dt className="text-[14px] uppercase tracking-wider text-text-muted">Records seen</dt>
+            <dd className="font-mono text-[16px] text-text-primary">{seen == null ? '—' : seen.toLocaleString()}</dd>
           </div>
           <div>
-            <dt className="text-[10px] uppercase tracking-wider text-text-muted">Last run</dt>
-            <dd className="font-mono text-sm text-text-primary">{status?.last_successful_run_at ?? status?.last_run_at ? formatCompact(status?.last_successful_run_at ?? status?.last_run_at) : '—'}</dd>
+            <dt className="text-[14px] uppercase tracking-wider text-text-muted">Last run</dt>
+            <dd className="font-mono text-[16px] text-text-primary">{status?.last_successful_run_at ?? status?.last_run_at ? formatCompact(status?.last_successful_run_at ?? status?.last_run_at) : '—'}</dd>
           </div>
           {evePath && (
             <div className="col-span-2">
-              <dt className="text-[10px] uppercase tracking-wider text-text-muted">EVE path</dt>
-              <dd className="truncate font-mono text-xs text-text-secondary" title={status?.eve_path || ''}>{status?.eve_path || '—'}</dd>
+              <dt className="text-[14px] uppercase tracking-wider text-text-muted">EVE path</dt>
+              <dd className="truncate font-mono text-[14px] text-text-secondary" title={status?.eve_path || ''}>{status?.eve_path || '—'}</dd>
             </div>
           )}
           {deduplicated != null && deduplicated > 0 && (
             <div className="col-span-2">
-              <dt className="text-[10px] uppercase tracking-wider text-text-muted">Deduplicated (last cycle)</dt>
-              <dd className="font-mono text-sm text-text-secondary">{deduplicated.toLocaleString()}</dd>
+              <dt className="text-[14px] uppercase tracking-wider text-text-muted">Deduplicated (last cycle)</dt>
+              <dd className="font-mono text-[16px] text-text-secondary">{deduplicated.toLocaleString()}</dd>
             </div>
           )}
         </dl>
 
         {state.error && (
-          <ul className="mt-3 space-y-1 rounded-md border border-[#7f1d1d]/40 bg-[#7f1d1d]/10 p-2.5 text-[11px] text-[#fca5a5]">
+          <ul className="mt-3 space-y-1 rounded-md border border-[#7f1d1d]/40 bg-[#7f1d1d]/10 p-2.5 text-[15px] text-[#fca5a5]">
             <li className="truncate" title={state.error}>{state.error}</li>
           </ul>
         )}
 
         {unavailable && (
           <div className="mt-3 flex items-center justify-between gap-2 rounded-md border border-[#7f1d1d]/40 bg-[#7f1d1d]/10 p-2.5">
-            <span className="text-[11px] text-[#fca5a5]">{error ? describeApiError(error) : 'Status unavailable'}</span>
+            <span className="text-[15px] text-[#fca5a5]">{error ? describeApiError(error) : 'Status unavailable'}</span>
             <Button variant="outline" size="sm" onClick={() => onRetry()}>Retry</Button>
           </div>
         )}
 
         {!unavailable && !status?.enabled && (
-          <p className="mt-3 text-[11px] text-text-muted">{disabledHint}</p>
+          <p className="mt-3 text-[15px] text-text-muted">{disabledHint}</p>
         )}
       </div>
     </Panel>

@@ -199,3 +199,39 @@ edits.)
 - Full backend suite: → 414 passed, 1 pre-existing warning.
 
 **Status:** Complete. No commit/push (per task boundary).
+
+## 2026-12-05 — Apply dashboard handoff + preserve Agents work
+
+**Agent role:** OpenCode (DeepSeek V4.1 Flash 1010)
+
+**Task:** Implement `/home/ry3k/Downloads/greywatch-dashboard-handoff` in the
+Greywatch repo without losing the uncommitted Agents feature.
+
+**Changes:** copied handoff `files/.` over the repo; deleted Sidebar.jsx,
+RecentAlerts.jsx, RecentEvents.jsx; re-added AgentsPage import/route; fixed
+open-alert badge to use server total; Alerts page filtered count label.
+
+**Verification:** lint 0; build 0; contrast check pass; Playwright 1440×1080 and
+1024×900 with seeded temp DB — no console errors/overflow, all 8 routes render,
+heatmap/severity/event-mix/signal/chart drill-downs land on matching filters.
+
+**Remaining:** visual review on real telemetry; landing page palette now follows
+the shared violet tokens (not changed by this task); no commit made.
+
+## 2026-12-05 — Switch dashboard font to Montserrat, enlarge type
+
+**Agent role:** OpenCode (DeepSeek V4.1 Flash)
+
+**Task:** User asked for Montserrat and bigger text in the dashboard.
+
+**Changes:** `.gw-app` sans face → Montserrat (index.html font link + CSS token);
+raised the dashboard px scale ~+2px and replaced `text-xs`/`text-sm` with
+14/16px; switched SVG chart/gauge/donut labels to Montserrat; fixed heatmap
+labels, filter toolbar widths, feed clock width, triage label width, and empty
+state width to accommodate the larger type.
+
+**Verification:** lint 0; build 0; contrast pass; no horizontal overflow at
+1440/1024/1280/768/390; no console errors; all overview drill-downs still land
+on the right filters. Montserrat confirmed loaded in Playwright.
+
+**Remaining:** visual sign-off from the user; no commit made.

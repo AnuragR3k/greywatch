@@ -18,7 +18,7 @@ export function Tooltip({ label, side = 'right', className, children }) {
       <span
         role="tooltip"
         className={cn(
-          'pointer-events-none absolute z-50 hidden whitespace-nowrap rounded-md border border-border-card bg-raised px-2 py-1 text-[11px] text-text-primary shadow-lg group-hover/tt:block group-focus-within/tt:block',
+          'pointer-events-none absolute z-50 hidden whitespace-nowrap rounded-md border border-border-card bg-raised px-2 py-1 text-[15px] text-text-primary shadow-lg group-hover/tt:block group-focus-within/tt:block',
           position,
         )}
       >

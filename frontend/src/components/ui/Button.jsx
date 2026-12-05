@@ -7,15 +7,15 @@ const button = cva(
   {
     variants: {
       variant: {
-        primary: 'border-accent bg-accent text-[#04140c] hover:bg-accent-strong',
+        primary: 'border-accent-strong bg-accent-strong text-white hover:bg-[#6d28d9]',
         outline: 'border-border-card bg-transparent text-text-secondary hover:bg-card-hover hover:text-text-primary',
         ghost: 'border-transparent bg-transparent text-text-secondary hover:bg-card-hover hover:text-text-primary',
         danger: 'border-[#7f1d1d] bg-[#7f1d1d] text-[#fecaca] hover:bg-[#9b2226]',
       },
       size: {
-        sm: 'h-8 px-3 text-xs',
-        md: 'h-9 px-3.5 text-sm',
-        lg: 'h-10 px-4 text-sm',
+        sm: 'h-8 px-3 text-[14px]',
+        md: 'h-9 px-3.5 text-[16px]',
+        lg: 'h-10 px-4 text-[16px]',
         icon: 'h-8 w-8',
       },
     },

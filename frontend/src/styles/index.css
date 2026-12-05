@@ -8,38 +8,35 @@
    --color-card, --color-background) are asserted by scripts/check-contrast.mjs.
    ========================================================================== */
 @theme {
-  --color-background: #0a0d10;
-  --color-card: #12161b;
-  --color-card-hover: #171d23;
-  --color-raised: #1e242b;
-  --color-border-card: #242c34;
+  --color-background: #08080b;
+  --color-card: #131317;
+  --color-card-hover: #1a1a20;
+  --color-raised: #232329;
+  --color-border-card: #2a2a31;
 
-  --color-text-primary: #e7ebef;
-  --color-text-secondary: #98a4af;
-  --color-text-muted: #7d8893;
+  --color-text-primary: #f4f4f6;
+  --color-text-secondary: #a6a6b0;
+  --color-text-muted: #8a8a95;
 
-  --color-accent: #34d399;
-  --color-accent-strong: #10b981;
-  --color-accent-lime: #a3e635;
+  --color-accent: #a78bfa;
+  --color-accent-strong: #7c3aed;
+  --color-accent-lime: #bef264;
 
   --color-severity-critical: #f87171;
   --color-severity-high: #fb923c;
   --color-severity-medium: #fbbf24;
   --color-severity-low: #7dd3fc;
   --color-severity-info: #93c5fd;
-  --color-severity-healthy: #34d399;
+  --color-severity-healthy: #bef264;
   --color-severity-unknown: #94a3b8;
 
-  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-sans: 'Inter Tight', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'Inter Tight', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 
-  --radius-panel: 12px;
+  --radius-panel: 16px;
 }
 
 :root {
-  --gw-sidebar-w: 15rem;      /* expanded desktop rail (240px) */
-  --gw-sidebar-w-collapsed: 4rem;
-
   color-scheme: dark;
   font-family: var(--font-sans);
   color: var(--color-text-primary);
@@ -99,7 +96,7 @@ button:disabled {
 
 ::selection {
   background: var(--color-accent);
-  color: #04140c;
+  color: #160b2e;
 }
 
 * {
@@ -111,6 +108,14 @@ button:disabled {
 *::-webkit-scrollbar-thumb { background: #3a424e; border-radius: 9999px; }
 *::-webkit-scrollbar-thumb:hover { background: #5b6470; }
 
+/* Dashboard typography: Montserrat for a distinctly geometric, non-generic
+   face, with a mono companion for IDs and figures. Scoped to the app shell. */
+.gw-app {
+  --font-sans: 'Montserrat', 'Inter Tight', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'DM Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--font-sans);
+}
+
 /* ---------------------------------------------------------------- utilities */
 .gw-grid-bg {
   background-image:
@@ -118,6 +123,27 @@ button:disabled {
     linear-gradient(90deg, rgba(255, 255, 255, 0.028) 1px, transparent 1px);
   background-size: 44px 44px;
 }
+
+/* Outer application frame: a slightly lifted graphite surface with one
+   barely-visible cool wash, so panels read as insets rather than floating AI
+   gradient cards. */
+.gw-app-frame {
+  background:
+    radial-gradient(980px 520px at 10% -18%, rgba(124, 58, 237, 0.13), transparent 62%),
+    radial-gradient(720px 420px at 100% 0%, rgba(190, 242, 100, 0.035), transparent 58%),
+    #08080b;
+}
+
+.gw-panel-sheen {
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.022), transparent 42%);
+}
+
+.gw-cell-0 { background-color: #1a1a21; }
+.gw-cell-1 { background-color: rgba(167, 139, 250, 0.18); }
+.gw-cell-2 { background-color: rgba(167, 139, 250, 0.34); }
+.gw-cell-3 { background-color: rgba(167, 139, 250, 0.55); }
+.gw-cell-4 { background-color: rgba(167, 139, 250, 0.78); }
+.gw-cell-5 { background-color: #c4b5fd; }
 
 .gw-chrome {
   background: linear-gradient(180deg, rgba(23, 29, 35, 0.72), rgba(10, 13, 16, 0.72));

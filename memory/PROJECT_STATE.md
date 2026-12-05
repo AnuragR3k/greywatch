@@ -1,5 +1,79 @@
 # Greywatch — Session Project State
 
+## 2026-12-05 — Dashboard typography: Montserrat + larger scale
+
+**Status:** Applied, uncommitted. Lint/build/contrast pass; verified against the
+fake-data demo stack.
+
+- Dashboard sans face is now **Montserrat** (Google Fonts, weights 300–700);
+  `.gw-app` token updated and the Inter Tight fallback retained. The landing
+  page is unchanged and still uses Inter Tight. Data columns keep DM Mono for
+  tabular alignment; SVG chart/gauge/donut labels were switched from DM Sans /
+  Inter Tight to Montserrat.
+- Type scale raised roughly +2px across all dashboard surfaces:
+  10→12, 11→13, 12→14, 13→15, 14→16, headings 25/27→28/30, KPI 36→40,
+  signal 44→48. `text-xs`/`text-sm` replaced by 14px/16px equivalents.
+- Layout follow-ups required by the larger type: heatmap row labels became
+  single-line `Mon 30`, time-of-day labels stack the range below the name below
+  `xl`, heatmap peak line wraps by item; fixed widths widened for the feed clock
+  and triage severity label; Alerts/Incidents filter widths fixed so the toolbar
+  no longer wraps into full-width inputs; empty/error descriptions widened to
+  `max-w-md`; Settings label/value row wraps.
+
+**Verification (actual):**
+- `bun run lint` → 0; `bun run build` → 0; contrast script → all pass.
+- Playwright 1440×1080, 1024×900, 1280×800, 768×1024, 390×844: no console/page
+  errors and no horizontal document overflow on any dashboard route.
+- Montserrat reported loaded (`document.fonts.check('16px Montserrat')`).
+- Drill-downs re-verified: heatmap → Events window, severity → Alerts high,
+  signal IP → Alerts `source_ip`, event mix → Events type, chart peak → Events.
+
+**Notes:** Demo remains on `http://127.0.0.1:5174/#/dashboard` (fake DB on :8001);
+real backend on :8000 and main Vite on :5173 untouched.
+
+
+## 2026-12-05 — Dashboard redesign handoff applied
+
+**Status:** Applied to the worktree, uncommitted. Frontend lint/build/contrast
+pass; runtime verified with a seeded temporary database.
+
+- Applied all 35 files from `/home/ry3k/Downloads/greywatch-dashboard-handoff/files/`
+  (dark graphite/violet top-nav dashboard, DM Sans/DM Mono scoped to `.gw-app`).
+- Removed `frontend/src/components/layout/Sidebar.jsx`,
+  `features/overview/RecentAlerts.jsx`, `features/overview/RecentEvents.jsx` as
+  instructed.
+- Preserved the pre-existing uncommitted Agents work: re-added
+  `AgentsPage` import and `/dashboard/agents` route to `app/Dashboard.jsx`.
+- Fixed top-bar open-alert badge to use the server-side open total
+  (`useAlerts({ status: 'open', limit: 1 }).total`) instead of filtering one
+  page of 100 rows (was 57 vs 81).
+- Alerts page count now shows the client-filtered count (`41 matching of 133`)
+  instead of the unfiltered total when a severity/source/search filter is active.
+
+**Verification (actual):**
+- `bun run lint` → 0.
+- `bun run build` → 0 (2288 modules; chunk-size warning only).
+- `bun scripts/check-contrast.mjs` → all pass.
+- Playwright at 1440×1080 and 1024×900: no console errors, no horizontal overflow.
+- All routes render: overview, alerts, incidents, events, journal, suricata,
+  agents, settings.
+- Drill-downs verified against seeded data: heatmap cell → Events window chip,
+  triage severity → Alerts `status=open&severity=high`, event mix → Events type,
+  signal IP → Alerts `source_ip`, chart peak → Events hour.
+
+**Notes:** Handoff backup at
+`/tmp/opencode/handoff-backup/frontend-src-20261205-150232.tar.gz`. Fake-data
+demo: `/tmp/opencode/handoff-demo/greywatch.db` (737 events, 32 alerts: 22 open
+/ 10 resolved), backend on :8001, demo Vite on **:5174** using the untracked
+`frontend/vite.demo.config.js` proxy. The real dev backend remains on :8000
+with the untouched DB; main Vite dev server on :5173. Start the demo with:
+
+```
+GREYWATCH_DB=/tmp/opencode/handoff-demo/greywatch.db python3 -m uvicorn backend.app.main:app --port 8001
+cd frontend && bunx vite --config vite.demo.config.js
+```
+
+
 > Session-memory snapshot. The canonical verified project document is
 > `docs/PROJECT_STATE.md`; this file records the most recent agent tasks.
 

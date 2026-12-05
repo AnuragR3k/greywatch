@@ -57,22 +57,22 @@ export function AlertDetailDrawer({ alertId, onClose, onResolved }) {
       ) : alert ? (
         <div className="flex flex-col gap-5">
           {alert.description && (
-            <p className="rounded-md border border-border-card bg-background/40 p-3 text-xs leading-relaxed text-text-secondary">{alert.description}</p>
+            <p className="rounded-md border border-border-card bg-background/40 p-3 text-[14px] leading-relaxed text-text-secondary">{alert.description}</p>
           )}
 
           <FieldGrid fields={alertDetailFields(alert)} />
 
           <div>
             <div className="mb-2 flex items-center justify-between">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-text-muted">Evidence</h3>
-              <span className="text-[10px] text-text-muted">
+              <h3 className="text-[14px] font-semibold uppercase tracking-wider text-text-muted">Evidence</h3>
+              <span className="text-[14px] text-text-muted">
                 {data.evidence_window_start && data.evidence_window_end
                   ? `${formatClock(data.evidence_window_start)} → ${formatClock(data.evidence_window_end)}`
                   : `${evidence.length} event${evidence.length === 1 ? '' : 's'}`}
               </span>
             </div>
             {evidence.length === 0 ? (
-              <p className="rounded-md border border-border-card bg-background/40 p-3 text-xs text-text-muted">No evidence events in this window.</p>
+              <p className="rounded-md border border-border-card bg-background/40 p-3 text-[14px] text-text-muted">No evidence events in this window.</p>
             ) : (
               <ul className="flex flex-col gap-2">
                 {evidence.map((ev) => {
@@ -80,11 +80,11 @@ export function AlertDetailDrawer({ alertId, onClose, onResolved }) {
                   return (
                     <li key={ev.id} className="rounded-md border border-border-card bg-background/40 p-3">
                       <div className="mb-1.5 flex flex-wrap items-center gap-2">
-                        <span className="font-mono text-[11px] text-text-secondary">{formatDateTime(ev.timestamp)}</span>
+                        <span className="font-mono text-[15px] text-text-secondary">{formatDateTime(ev.timestamp)}</span>
                         <Badge tone={eventSourceTone(ev.source)}>{eventSourceLabel(ev.source)}</Badge>
                         <Badge tone={cat.tone === 'critical' ? 'critical' : 'info'}>{cat.category}</Badge>
                       </div>
-                      <pre className="max-h-40 overflow-auto whitespace-pre-wrap break-words font-mono text-[11px] leading-relaxed text-text-secondary">{eventPreview(ev)}</pre>
+                      <pre className="max-h-40 overflow-auto whitespace-pre-wrap break-words font-mono text-[15px] leading-relaxed text-text-secondary">{eventPreview(ev)}</pre>
                     </li>
                   )
                 })}
@@ -107,7 +107,7 @@ export function AlertDetailDrawer({ alertId, onClose, onResolved }) {
           </>
         }
       >
-        {closeAlert.error && <p className="text-xs text-[#fca5a5]">{describeApiError(closeAlert.error)}</p>}
+        {closeAlert.error && <p className="text-[14px] text-[#fca5a5]">{describeApiError(closeAlert.error)}</p>}
       </Dialog>
     </Drawer>
   )
