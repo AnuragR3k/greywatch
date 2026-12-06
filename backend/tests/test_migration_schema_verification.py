@@ -38,9 +38,10 @@ from backend.app.migrations.v001_baseline import up as up_v1
 from backend.app.migrations.v002_agents import up as up_v2
 from backend.app.migrations.v003_audit_log_integrity import up as up_v3
 from backend.app.migrations.v004_audit_chain_order import up as up_v4
+from backend.app.migrations.v005_notifications import up as up_v5
 
-UPS = {1: up_v1, 2: up_v2, 3: up_v3, 4: up_v4}
-LATEST = 4
+UPS = {1: up_v1, 2: up_v2, 3: up_v3, 4: up_v4, 5: up_v5}
+LATEST = 5
 
 
 # --------------------------------------------------------------------------- #
@@ -228,7 +229,7 @@ def test_unknown_version_has_no_descriptor():
 # --------------------------------------------------------------------------- #
 
 
-@pytest.mark.parametrize("version", [1, 2, 3, 4])
+@pytest.mark.parametrize("version", [1, 2, 3, 4, 5])
 def test_correct_schema_at_every_supported_version(tmp_path, version):
     """Each version's schema verifies and is classified without over-claiming."""
     path = _build_version(tmp_path / f"v{version}.db", version)
@@ -429,13 +430,29 @@ def test_v2_schema_with_v4_ledger_is_inconsistent(tmp_path):
     assert report.applied_version == 4
 
 
-def test_v3_schema_with_v4_ledger_is_current(tmp_path):
-    """v4 has no schema changes, so a v3-shaped v4 database is valid."""
+def test_v5_descriptor_adds_notification_tables():
+    """v5 adds the notification target / outbox / delivery tables."""
+    descriptor = expected_schema_for_version(5)
+    assert {
+        "notification_targets",
+        "notification_outbox",
+        "notification_deliveries",
+    } <= set(descriptor.tables)
+
+
+def test_v3_schema_with_v4_ledger_is_pending_behind_v5(tmp_path):
+    """v4 has no schema changes, so a v3-shaped v4 database satisfies v4.
+
+    With v5 now registered the database is PENDING (not CURRENT): the schema
+    still matches the v4 descriptor, it is simply one migration behind.
+    """
     path = _build_version(tmp_path / "v3-schema-v4-ledger.db", 3)
     _set_ledger(path, (1, 2, 3, 4))
 
     report = inspect_path(path)
-    assert report.state is DatabaseState.CURRENT
+    assert report.state is DatabaseState.PENDING
+    assert report.applied_version == 4
+    assert report.latest_version == LATEST
     assert report.differences is not None and report.differences.complete
 
 
@@ -457,7 +474,7 @@ def test_v4_schema_with_v2_ledger_is_pending(tmp_path):
 
 def test_inspection_does_not_mutate_the_database(tmp_path):
     """A complete verification pass leaves bytes, sidecars, and ledger intact."""
-    path = _build_version(tmp_path / "read-only.db", 4)
+    path = _build_version(tmp_path / "read-only.db", LATEST)
     before_bytes = path.read_bytes()
     before_entries = sorted(os.listdir(tmp_path))
     before_ledger = _ledger_versions(path)
@@ -571,9 +588,9 @@ def test_startup_fails_when_ledger_claims_applied_migration_with_missing_schema(
     assert "agents" not in _table_names(path)
 
 
-def test_valid_v4_database_starts_normally(tmp_path, monkeypatch):
-    """A genuinely complete v4 database still starts without migration."""
-    path = _build_version(tmp_path / "startup-valid.db", 4)
+def test_valid_current_database_starts_normally(tmp_path, monkeypatch):
+    """A genuinely complete current-version database starts without migration."""
+    path = _build_version(tmp_path / "startup-valid.db", LATEST)
     monkeypatch.setenv("GREYWATCH_DB", str(path))
 
     from backend.app.main import app

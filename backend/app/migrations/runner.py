@@ -35,6 +35,7 @@ from .v001_baseline import PartialSchemaError, up as up_migration_v1
 from .v002_agents import up as up_migration_v2
 from .v003_audit_log_integrity import up as up_migration_v3
 from .v004_audit_chain_order import up as up_migration_v4
+from .v005_notifications import up as up_migration_v5
 
 if TYPE_CHECKING:
     pass
@@ -54,6 +55,7 @@ MIGRATION_UPS = {
     2: up_migration_v2,
     3: up_migration_v3,
     4: up_migration_v4,
+    5: up_migration_v5,
 }
 
 
