@@ -119,6 +119,23 @@ SUCCESSFUL_LOGIN = re.compile(
 )
 
 
+# --------------------------------------------------------------------------- #
+# SQLite connection-timeout policy (DB-002)
+# --------------------------------------------------------------------------- #
+# SQLite's ``timeout`` connect argument is expressed in *seconds* while the
+# equivalent ``PRAGMA busy_timeout`` is expressed in *milliseconds*. The two
+# are always kept equal, so the policy is declared once here rather than as
+# duplicated magic numbers spread across call sites (which could silently
+# drift apart).
+DEFAULT_BUSY_TIMEOUT_SECONDS = 5
+RETENTION_BUSY_TIMEOUT_SECONDS = 30
+
+
+def _busy_timeout_ms(seconds: int) -> int:
+    """Return the millisecond ``PRAGMA busy_timeout`` for a seconds timeout."""
+    return int(seconds) * 1000
+
+
 @contextmanager
 def _connection():
     """Open a database connection and safely commit or roll back changes.
@@ -135,7 +152,7 @@ def _connection():
     db_path = Path(os.environ.get("GREYWATCH_DB", str(DEFAULT_DB_PATH)))
     db_path.parent.mkdir(parents=True, exist_ok=True)
 
-    connection = sqlite3.connect(db_path, timeout=5)
+    connection = sqlite3.connect(db_path, timeout=DEFAULT_BUSY_TIMEOUT_SECONDS)
     connection.row_factory = sqlite3.Row
 
     try:
@@ -145,7 +162,9 @@ def _connection():
         # WAL may already be active from an earlier connection. Retry
         # on the next _connection() call.
         pass
-    connection.execute("PRAGMA busy_timeout=5000")
+    connection.execute(
+        f"PRAGMA busy_timeout={_busy_timeout_ms(DEFAULT_BUSY_TIMEOUT_SECONDS)}"
+    )
     connection.execute("PRAGMA synchronous=NORMAL")
     connection.execute("PRAGMA foreign_keys=ON")
 
@@ -1597,12 +1616,21 @@ def set_collector_setting(key: str, value: str | None) -> None:
         )
 
 
-def list_events(limit: int = 100) -> list[dict]:
+def list_events(limit: int = 100, offset: int = 0) -> list[dict]:
+    """List stored events, newest first.
+
+    ``offset`` skips the first ``offset`` matching rows so callers can page
+    through the result set (``offset=0``, the default, preserves the original
+    single-page behavior exactly). The total number of stored events is not
+    returned here; callers that need it should count separately.
+    """
+    if offset < 0:
+        offset = 0
 
     with _connection() as connection:
         rows = connection.execute(
-            "SELECT * FROM events ORDER BY id DESC LIMIT ?",
-            (limit,),
+            "SELECT * FROM events ORDER BY id DESC LIMIT ? OFFSET ?",
+            (limit, offset),
         ).fetchall()
 
     return [dict(row) for row in rows]
@@ -2092,10 +2120,12 @@ def _safe_retention_connection(db_path: str) -> sqlite3.Connection:
     that a bug in the protection logic surfaces as a hard error rather than
     silently leaving an orphaned ``incident_events`` row.
     """
-    connection = sqlite3.connect(db_path, timeout=30)
+    connection = sqlite3.connect(db_path, timeout=RETENTION_BUSY_TIMEOUT_SECONDS)
     connection.row_factory = sqlite3.Row
     connection.execute("PRAGMA journal_mode=WAL")
-    connection.execute("PRAGMA busy_timeout=30000")
+    connection.execute(
+        f"PRAGMA busy_timeout={_busy_timeout_ms(RETENTION_BUSY_TIMEOUT_SECONDS)}"
+    )
     connection.execute("PRAGMA synchronous=NORMAL")
     connection.execute("PRAGMA foreign_keys = ON")
     return connection
@@ -2399,7 +2429,7 @@ def vacuum_database() -> dict:
     # old one.  It needs an exclusive lock, so any other connection will
     # raise "database is locked" — the caller must ensure the service is
     # stopped.
-    connection = sqlite3.connect(str(db_path), timeout=5)
+    connection = sqlite3.connect(str(db_path), timeout=DEFAULT_BUSY_TIMEOUT_SECONDS)
     try:
         connection.execute("VACUUM")
     finally:
