@@ -54,8 +54,15 @@ export function HowSection() {
       </p>
 
       <div ref={trackRef} className="relative mt-16">
-        {/* Horizontal connector across the four nodes (desktop). */}
-        <div aria-hidden="true" className="absolute inset-x-0 top-[22px] hidden h-px bg-white/10 lg:block">
+        {/* Horizontal connector from node 01 to node 04 (desktop). It starts at
+            the first node's centre (22px, half of the 44px node) and ends at the
+            fourth node's centre: each column is 25% - 18px wide with a 24px gap,
+            so the span is 3 * (column + gap) = 75% + 18px. */}
+        <div
+          aria-hidden="true"
+          className="absolute top-[22px] hidden h-px bg-white/10 lg:block"
+          style={{ left: '22px', width: 'calc(75% + 18px)' }}
+        >
           <div data-progress className="h-px w-full bg-accent" />
         </div>
         {/* Vertical connector down the steps (mobile). */}
