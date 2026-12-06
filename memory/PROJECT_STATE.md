@@ -1,5 +1,19 @@
 # Greywatch — Session Project State
 
+## 2026-12-06 — How-it-works connector ends at node 04
+
+**Status:** Applied, committed (`c4df759`), pushed to `origin/main`.
+
+- The horizontal connector line on the **How it works** section spanned the whole
+  container (`inset-x-0`), so it ran past node 04 to the right edge.
+- It now starts at node 01's centre (22px) and ends at node 04's centre:
+  `left: 22px; width: calc(75% + 18px)` (4 columns of `25% - 18px` with a 24px
+  gap → three column+gaps = `75% + 18px`).
+
+**Verification (actual):** node-01 centre minus line left = 0 and line right
+minus node-04 centre = 0 at 1440x900, 1280x720, 1024x768; progress fill reaches
+node 04. Screenshot inspected. `bun run lint` 0, `bun run build` 0.
+
 ## 2026-12-06 — Landing back to a single page (What / Why / How)
 
 **Status:** Applied, committed (`ac3674e`), pushed to `origin/main`.

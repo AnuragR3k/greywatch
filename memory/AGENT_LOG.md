@@ -634,3 +634,9 @@ build 0, contrast pass.
 - Files changed: `frontend/src/app/App.jsx`, `frontend/src/features/landing/LandingPage.jsx`, `.../landing/sections/*`, removed `.../landing/pages/*`, project memory.
 - Verification: sections top/what/why/how; header only GitHub + Log in, 0 nav; no console errors; no overflow 1440/1024/390; step opacities ramp 01->02->03->04; lint 0, build 0, contrast pass.
 - Committed `ac3674e` and pushed to `origin/main`.
+
+## 2026-12-06 — Agent — How-it-works connector ends at node 04
+- Task: user pointed out the 01..04 connector line ran past node 04.
+- Fix: `sections/HowSection.jsx` connector changed from `inset-x-0` to `left: 22px; width: calc(75% + 18px)`, so it starts at node 01's centre and ends at node 04's centre.
+- Verification: line-left − node01 centre = 0 and line-right − node04 centre = 0 at 1440/1280/1024; progress fill reaches node 04; screenshot inspected; lint 0, build 0.
+- Committed `c4df759` and pushed to `origin/main`.
