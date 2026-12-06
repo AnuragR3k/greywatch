@@ -619,3 +619,11 @@ build 0, contrast pass.
 - Verification: sections top/what/why/how at 1440x900, 1024x768, 390x844; 0 card nodes; steps render; no overflow; 0 console errors; lint 0, build 0, contrast pass; #what and #how screenshots inspected.
 - Committed `380d9b2` and pushed to `origin/main`; remote confirmed at `380d9b2`.
 - Superseded: the same-session card tweaks (vertical spacing, 3px blur, copy-through) are gone with the cards.
+
+## 2026-12-06 — Agent — Landing split into What / Why / How pages
+- Task: user asked to make three pages for the three sections, and to animate "How it works" step by step; then asked to drop the new nav bar and keep the header as it was (GitHub + Log in only).
+- Changes: added hash-routed pages `#/why` and `#/how` (`/` = What is Greywatch); extracted `Hero.jsx`; `LandingPage.jsx` is now the shared header/footer layout; new `pages/{WhatPage,WhyPage,HowPage}.jsx`; `App.jsx` passes `path` and sets per-page titles. The How page reveals its four steps sequentially (~0.6s apart) via a GSAP timeline and fills the connector; reduced-motion safe. The header was first a sticky nav bar then reverted, per the user, to the original floating GitHub + Log in (transparent, absolute, no bar).
+- Files changed: `frontend/src/app/App.jsx`, `frontend/src/features/landing/{LandingPage,Hero}.jsx`, `frontend/src/features/landing/pages/{WhatPage,WhyPage,HowPage}.jsx`, project memory.
+- Verification: pages load by hash with correct titles/h2; step opacities ramp 01->02->03->04 (~600ms apart); reduced motion [1,1,1,1]; header absolute + transparent + only GitHub/Log in on all pages; no console errors; no overflow at 1440/1024/390 (fits at 360); lint 0, build 0, contrast pass.
+- Committed `cd012a1` and pushed to `origin/main`.
+- Remaining: no in-page link between the three pages yet (reachable only by URL) — needs a decision on where those links go.

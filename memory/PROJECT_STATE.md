@@ -1,5 +1,35 @@
 # Greywatch — Session Project State
 
+## 2026-12-06 — Landing split into What / Why / How pages
+
+**Status:** Applied, committed (`cd012a1`), pushed to `origin/main`.
+
+- Three hash-routed pages: `#/` (What is Greywatch — hero + intro),
+  `#/why` (Why Greywatch exists), `#/how` (How it works).
+- Extracted the hero into `frontend/src/features/landing/Hero.jsx`;
+  `LandingPage.jsx` is now the shared layout (header + footer) that renders the
+  page for the current path via `pageFor(path)`.
+- New `frontend/src/features/landing/pages/{WhatPage,WhyPage,HowPage}.jsx`.
+- **How it works** reveals its four steps one after another with a GSAP
+  timeline (each ~0.6s apart) and fills the connector behind them; it runs once
+  when the track scrolls into view. Reduced motion shows all steps at once.
+- `frontend/src/app/App.jsx` passes `path` to `LandingPage` and sets a
+  per-page document title.
+- Header: first built as a sticky nav bar with What/Why/How links, then
+  reverted at the user's request to the original floating **GitHub + Log in**
+  (top-right, transparent, absolute, no bar). **There is currently no in-page
+  nav between the three pages** — they are reachable only by URL.
+
+**Verification (actual, Playwright/chromium via `~/.proto/tools/bun/1.3.11/bun`):**
+- Each page loads by hash with the right `document.title` and `h2`; the hero is
+  only on `#/`; header present on all three with only `GitHub` and `Log in`;
+  header is `position: absolute`, transparent, 0px border; no console errors; no
+  horizontal overflow at 1440/1024/390 (header also fits at 360).
+- Step-by-step measured on `#/how`: step opacities ramp `01` (≈300–600ms) →
+  `02` (≈750–1200ms) → `03` (≈1350–1800ms) → `04` (≈1950–2400ms).
+- Reduced motion: step opacities `[1,1,1,1]` with no animation.
+- `bun run lint` 0, `bun run build` 0, `bun run check:contrast` pass.
+
 ## 2026-12-06 — Landing: drop the why cards, add What / Why / How sections
 
 **Status:** Applied, committed (`380d9b2`), pushed to `origin/main`.
