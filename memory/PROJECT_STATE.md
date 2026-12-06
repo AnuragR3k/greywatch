@@ -1,5 +1,48 @@
 # Greywatch — Session Project State
 
+## 2026-12-06 — Landing "why" section: cards stream continuously past the statement
+
+**Status:** Applied, committing now.
+
+The user's feedback was "card not come in speed way it should like in ref video
+`/home/ry3k/Videos/Screencasts/Screencast From 2026-12-05 20-41-12.mp4`". The
+reference (8.13s @ 60fps, 1918x868; frames extracted with `ffmpeg -vf fps=2`)
+shows the headline **fixed in place** while the six cards **rise continuously
+from the bottom, pass over the headline, and exit the top** — no card ever
+settles into a resting spot.
+
+- Removed the strictly-sequential rise-into-place arrival. The cards no longer
+  have individual entrances; all six share one `y` tween
+  (`yStart = fold + 40` → `yEnd = -groupBottom - 40`, duration `0.9` at
+  timeline offset `0.08`). Because the travel and span are identical for every
+  card, the group moves rigidly, the topmost card reaches the top first and the
+  rest follow in turn.
+- The rigid group keeps the scatter's shape for the whole scroll, so the
+  rest-time collision resolution (no card covers another card's title/body)
+  stays valid at every step.
+- The statement still fades in alone when the section locks (`top top`, once)
+  and still lifts away at the end (offset `0.86`); its `y` is constant while the
+  cards pass.
+- Corrected two now-stale comments (the old "different speeds" and
+  "entrance animates the inner element" notes).
+
+**Verification (actual, Playwright/chromium via `~/.proto/tools/bun/1.3.11/bun`):**
+- 1920x1080, 1440x900, 1280x720, 1024x768 at scroll progress
+  0/0.1/0.2/0.3/0.45/0.6/0.75/0.9/1.0: worst card-card copy overlap **0 px²** at
+  every stop, no horizontal overflow, 0 console/page errors.
+- Cards stream from below the fold to past the top (1440x900 card `y`
+  940 → -954); visible count climbs 0 → 1 → 2 → 4 → 6 → 6 → 4 → 2 → 0; the
+  statement `y` stays 223px through the pass, then lifts and is at opacity 0 by
+  progress 1.0.
+- Reduced motion (1440x900, 390x844): all six cards `transform: none`,
+  `position: static`, stage 1075px (not pinned), no overflow.
+- Mobile 390x844: single column, 350px cards.
+- `bun run lint` 0, `bun run build` 0 (pre-existing chunk-size warning),
+  `bun run check:contrast` all pass.
+
+**Commits:** `1f3fe49` is the parent; this change is committed on top (see
+AGENT_LOG for the hash).
+
 ## 2026-12-05 — Landing "why" section: strictly sequential card arrivals
 
 **Status:** Applied, committing.

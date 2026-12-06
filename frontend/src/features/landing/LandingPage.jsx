@@ -126,9 +126,10 @@ export function LandingPage({ onEnterDashboard }) {
     { scope: stageRef },
   )
 
-  // "Why" stage: the statement stays put while the six cards drift upward at
-  // different speeds, then the statement itself lifts away at the end.
-  // Desktop only; reduced motion and narrower viewports keep the static grid.
+  // "Why" stage: the statement stays put while the six cards stream
+  // continuously upward past it as one rigid group, then the statement itself
+  // lifts away at the end. Desktop only; reduced motion and narrower viewports
+  // keep the static grid.
   useGSAP(
     () => {
       if (prefersReducedMotion()) return undefined
@@ -156,10 +157,9 @@ export function LandingPage({ onEnterDashboard }) {
 
         const cards = gsap.utils.toArray('[data-why-card]', stage)
 
-        // The visible card is the inner element; the wrapper is the positioned
-        // box that the layout measures. The entrance animates the inner one
-        // and the drift animates the wrapper, so no two tweens ever drive the
-        // same property of the same element.
+        // The wrapper is the positioned box the layout measures and the
+        // element the stream animates; the inner element is the visible card,
+        // kept only so the cleanup can reset its props.
         const cardBodies = cards.map((card) => card.firstElementChild)
 
         // Place the cards. The scatter comes from the positions above; the
@@ -219,43 +219,23 @@ export function LandingPage({ onEnterDashboard }) {
             scrub: 0.5,
           },
         })
-        // The cards hold back until the statement has had the stage to
-        // itself, then come in from below the fold: each one starts under the
-        // bottom edge of the screen and rises up into its resting spot while
-        // fading in. The arrivals are strictly sequential — a card finishes
-        // entering before the next one starts — so they read as one after
-        // another rather than as a single group appearing.
+        // The cards stream upward as one rigid group: every card moves the
+        // same distance over the same span, so the scatter keeps its shape
+        // and the collision resolution above stays valid at every step.
         //
-        // The entrance animates the card body, the drift animates the card
-        // wrapper. Splitting them across two elements keeps one property from
-        // being driven by two tweens at once.
+        // The group waits a beat for the statement, then starts just below the
+        // bottom edge and leaves past the top. Because the cards sit at
+        // different heights, the topmost one arrives first and the rest follow
+        // in turn — one after another, the way they do in the reference.
         const fold = inner.clientHeight || window.innerHeight
-        const base = (inner.clientHeight || window.innerHeight) * 0.45
-        const ENTER_AT = 0.12
-        const ENTER_DUR = 0.06
-        // Greater than ENTER_DUR, so each card lands before the next lifts.
-        const STEP = 0.065
+        const groupBottom = Math.max(
+          ...cards.map((card) => (Number.parseInt(card.style.top, 10) || 0) + card.offsetHeight),
+        )
+        const yStart = fold + 40
+        const yEnd = -groupBottom - 40
 
-        cards.forEach((card, i) => {
-          // Every card drifts up by the same distance, and they all start at
-          // the same moment, so the scatter keeps its shape for the whole
-          // scroll and the collision resolution above stays valid at every
-          // step. Any difference in travel would let one card creep onto the
-          // copy of another as the section scrolls.
-          const travel = base
-
-          const enterAt = ENTER_AT + i * STEP
-
-          // Rise into place from a full screen below the resting spot, so the
-          // card is clipped by the bottom edge of the stage while it travels.
-          tl.fromTo(
-            card.firstElementChild,
-            { autoAlpha: 0, y: fold + 120 },
-            { autoAlpha: 1, y: 0, duration: ENTER_DUR, ease: 'power2.out', immediateRender: true },
-            enterAt,
-          )
-          // Then keep drifting upward for the rest of the stage.
-          tl.fromTo(card, { y: 0 }, { y: -travel, ease: 'none', duration: 1 - ENTER_AT }, ENTER_AT)
+        cards.forEach((card) => {
+          tl.fromTo(card, { y: yStart }, { y: yEnd, ease: 'none', duration: 0.9, immediateRender: true }, 0.08)
         })
         tl.to(text, { y: -190, autoAlpha: 0, ease: 'power1.in', duration: 0.14 }, 0.86)
 
