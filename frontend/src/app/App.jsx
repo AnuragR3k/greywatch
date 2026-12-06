@@ -17,19 +17,13 @@ export function App() {
 
   // Keep the document title meaningful per surface.
   useEffect(() => {
-    if (isDashboard) {
-      document.title = 'Greywatch · Security operations'
-    } else if (path.startsWith('/why')) {
-      document.title = 'Why Greywatch · Greywatch'
-    } else if (path.startsWith('/how')) {
-      document.title = 'How it works · Greywatch'
-    } else {
-      document.title = 'What is Greywatch · Greywatch'
-    }
-  }, [isDashboard, path])
+    document.title = isDashboard
+      ? 'Greywatch · Security operations'
+      : 'Greywatch · Open-source SIEM for Linux'
+  }, [isDashboard])
 
   if (!isDashboard) {
-    return <LandingPage path={path} onEnterDashboard={() => navigate('/dashboard')} />
+    return <LandingPage onEnterDashboard={() => navigate('/dashboard')} />
   }
   return <Dashboard path={path} navigate={navigate} />
 }

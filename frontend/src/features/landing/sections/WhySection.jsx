@@ -1,13 +1,10 @@
-// "Why Greywatch exists" page — the statement on its own.
+// "Why Greywatch exists" section — the statement.
 
 import { AnimatedContent } from '@/components/motion/AnimatedContent'
 
-export function WhyPage() {
+export function WhySection() {
   return (
-    <section
-      id="why"
-      className="mx-auto flex min-h-[72vh] max-w-[1360px] flex-col justify-center px-5 py-24 text-center lg:px-10 lg:py-28"
-    >
+    <section id="why" className="mx-auto max-w-[1360px] px-5 py-24 text-center lg:px-10 lg:py-28">
       <AnimatedContent distance={30} duration={0.7} threshold={0.25}>
         <span className="inline-flex items-center rounded-full border border-accent/40 bg-accent/10 px-4 py-1.5 text-xs font-medium tracking-wide text-text-primary/90">
           Why Greywatch exists

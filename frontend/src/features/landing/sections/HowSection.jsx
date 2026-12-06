@@ -1,4 +1,4 @@
-// "How it works" page — the four pipeline steps reveal one after another, so
+// "How it works" section — the four pipeline steps reveal one after another, so
 // the pipeline reads as a sequence rather than four cards appearing at once.
 
 import { useRef } from 'react'
@@ -11,7 +11,7 @@ const STEPS = [
   { step: '04', title: 'Investigate', body: 'Analysts review evidence and resolve alerts from the dashboard.' },
 ]
 
-export function HowPage() {
+export function HowSection() {
   const trackRef = useRef(null)
 
   // Steps light up one after another when the track scrolls into view; the

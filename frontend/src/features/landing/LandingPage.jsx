@@ -1,18 +1,13 @@
-// Marketing landing site. Three pages share one header and footer:
-//
-//   "/"     — What is Greywatch (hero + intro)
-//   "/why"  — Why Greywatch exists
-//   "/how"  — How it works
-//
-// The embedded SOC preview on the hero is a clearly-labelled sample (see
-// SocPreview.jsx).
+// Marketing landing page: the hero, then What / Why / How, then the footer.
+// The embedded SOC preview is a clearly-labelled sample (see SocPreview.jsx).
 
 import { ArrowRight } from 'lucide-react'
 import { GithubIcon } from '@/components/icons/GithubIcon'
 import { SmoothScroll } from '@/components/motion/SmoothScroll'
-import { WhatPage } from './pages/WhatPage'
-import { WhyPage } from './pages/WhyPage'
-import { HowPage } from './pages/HowPage'
+import { Hero } from './Hero'
+import { WhatSection } from './sections/WhatSection'
+import { WhySection } from './sections/WhySection'
+import { HowSection } from './sections/HowSection'
 
 const GITHUB_URL = 'https://github.com/AnuragR3k/greywatch'
 
@@ -66,18 +61,17 @@ function SiteFooter({ onEnterDashboard }) {
   )
 }
 
-function pageFor(path) {
-  if (path.startsWith('/why')) return <WhyPage />
-  if (path.startsWith('/how')) return <HowPage />
-  return <WhatPage />
-}
-
-export function LandingPage({ path = '/', onEnterDashboard }) {
+export function LandingPage({ onEnterDashboard }) {
   return (
     <SmoothScroll>
       <div className="relative min-h-screen bg-background text-text-primary">
         <SiteHeader />
-        <main>{pageFor(path)}</main>
+        <main>
+          <Hero />
+          <WhatSection />
+          <WhySection />
+          <HowSection />
+        </main>
         <SiteFooter onEnterDashboard={onEnterDashboard} />
       </div>
     </SmoothScroll>
