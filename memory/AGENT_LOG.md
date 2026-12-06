@@ -658,3 +658,31 @@ build 0, contrast pass.
 - Verification: auth spec 4/4 pass. Full suite with an isolated backend on :8000 → 11 passed, 1 failed (pre-existing `dashboard.spec.js:37` case-sensitive 'Overview' vs 'Operational overview').
 - Committed `5dc715f` and pushed to `origin/main`.
 - Note: started/stopped a backend on :8000 for the full-suite run (isolated DB `/tmp/gw-e2e.db`); left stopped.
+
+## 2026-12-06 — Agent — Greywatch next-milestone plan (`plan.md`)
+
+**Agent role:** OpenCode (DeepSeek V4.1 Flash)
+
+**Task:** Create the next plan for Greywatch and store it in `plan.md`.
+
+**Output:** New file `plan.md` (repo root). No application code changed.
+
+**Content:** v0.2.1 "notify + identity" milestone, derived from the live repo
+state (README roadmap + "webhook and email delivery are planned for v0.2.1",
+CHANGELOG v0.2.0, `docs/PROJECT_STATE.md`, `docs/HANDOFF.md`, `memory/*`). Seven
+workstreams (WS1 webhook delivery via a transactional outbox + migration v5;
+WS2 SMTP email; WS3 delivery UI; WS4 real operator session via `GET /api/v1/me`;
+WS5 rule registry + new MITRE-mapped rules; WS6 collector health; WS7 release
+hygiene), an execution order, verification gates, decisions needed, risks, and a
+definition of done.
+
+**Files changed:** `plan.md` (new), `memory/PROJECT_STATE.md`, this log.
+
+**Verification:** Reviewed the tree to ground every claim (routes in
+`backend/app/main.py`, endpoints in `frontend/src/lib/api/endpoints.js`,
+`frontend/tests/e2e/*`, CI workflow, scripts). No tests run — this change adds
+no code.
+
+**Committed:** not yet.
+
+**Remaining work:** review §7 decisions before any implementation begins.

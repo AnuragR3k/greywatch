@@ -1,5 +1,27 @@
 # Greywatch — Session Project State
 
+## 2026-12-06 — Next-milestone plan written (`plan.md`)
+
+**Status:** Applied. New file `plan.md` at the repo root; no code changed.
+
+- Wrote the plan for the next milestone, **v0.2.1 ("notify + identity")**, from
+  the current tree (README, CHANGELOG, `docs/PROJECT_STATE.md`, `docs/HANDOFF.md`,
+  `memory/*`).
+- Seven workstreams: WS1 webhook alert delivery (outbox + retries + audit, new
+  migration v5), WS2 SMTP email, WS3 delivery UI, WS4 real operator session
+  (`GET /api/v1/me`, stop the cosmetic login/profile), WS5 rule registry +
+  new ATT&CK-mapped rules, WS6 collector health, WS7 release hygiene backlog.
+- Includes execution phases, verification gates (pytest / bun lint+build+
+  contrast / Playwright), decisions needed, risks, and a definition of done.
+- Grounded facts used: alert delivery explicitly "planned for v0.2.1" (README);
+  `get_alert_detail()` per-rule branch coupling (known issue #6); login/profile
+  are frontend-only with no backend account (v0.2.0 UI entries above);
+  pre-existing e2e failure `dashboard.spec.js:37` ('Overview' vs
+  'Operational overview'); untracked `logo.svg` + `frontend/vite.demo.config.js`.
+
+**Remaining:** plan awaits review; §7 decisions (auth model, email transport,
+secrets-at-rest, UI placement, repo hygiene) before implementation.
+
 ## 2026-12-06 — Playwright spec for login + profile
 
 **Status:** Applied, committed (`5dc715f`), pushed to `origin/main`.
