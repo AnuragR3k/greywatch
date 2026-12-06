@@ -640,3 +640,13 @@ build 0, contrast pass.
 - Fix: `sections/HowSection.jsx` connector changed from `inset-x-0` to `left: 22px; width: calc(75% + 18px)`, so it starts at node 01's centre and ends at node 04's centre.
 - Verification: line-left − node01 centre = 0 and line-right − node04 centre = 0 at 1440/1280/1024; progress fill reaches node 04; screenshot inspected; lint 0, build 0.
 - Committed `c4df759` and pushed to `origin/main`.
+
+## 2026-12-06 — Agent — Login page + operator profile section (frontend UI)
+- Task: user asked to "start working on log in and profile section"; chose frontend UI only.
+- Added: `features/auth/LoginPage.jsx` (#/login), `features/profile/ProfilePage.jsx` (#/dashboard/profile: Identity, Profile, Password, Session + Sign out), `features/profile/operator.js` (placeholder identity + initials), `components/layout/UserMenu.jsx` (avatar dropdown: Profile/Settings/Sign out).
+- Wired: `App.jsx` (login surface + title), `Dashboard.jsx` (profile route + onSignOut), `routes.js` (PROFILE_ITEM + navItemForPath), `Shell.jsx`/`TopBar.jsx` (onSignOut + UserMenu), landing "Log in" → `#/login`.
+- Fixed: global `button` reset was unlayered and beat Tailwind utilities, so all primary/danger Buttons rendered flat; moved the reset into `@layer base` (verified `bg 124,58,237` primary, `127,29,29` danger).
+- Files changed: `frontend/src/{app/*,components/layout/*,features/auth/*,features/profile/*,features/landing/LandingPage.jsx,styles/index.css}`, project memory.
+- Verification: login renders + validates + continues to dashboard; account menu works; profile page renders with all four panels; sign out → #/login; all 9 dashboard routes render, no JS errors; lint 0, build 0, contrast pass.
+- Committed `57546e1` and pushed to `origin/main`.
+- Remaining: no real backend auth (UI-only, local state).

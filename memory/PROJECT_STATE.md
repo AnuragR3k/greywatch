@@ -1,5 +1,54 @@
 # Greywatch — Session Project State
 
+## 2026-12-06 — Login page + operator profile section (frontend UI)
+
+**Status:** Applied, committed (`57546e1`), pushed to `origin/main`.
+
+Scope chosen by the user: **frontend UI only**. The backend has no user accounts
+or login endpoint — Greywatch is single-operator (loopback trust, or a shared
+Bearer token; Caddy basic auth in production).
+
+**Added**
+- `features/auth/LoginPage.jsx` — the `#/login` surface: Greywatch mark,
+  email + password with validation, a "Forgot password?" notice, and a sign-in
+  that continues to the dashboard after a short pending state. Title
+  `Sign in · Greywatch`.
+- `features/profile/ProfilePage.jsx` — the `#/dashboard/profile` page: Identity
+  card (avatar initials, name, email, Operator badge), Profile form (display
+  name/email + "Saved" feedback), Password form (current/new/confirm with a
+  match check), and a Session panel (signed in as, method) with **Sign out**.
+- `features/profile/operator.js` — placeholder operator identity + `initials()`.
+- `components/layout/UserMenu.jsx` — avatar dropdown (Profile / Settings /
+  Sign out); closes on outside click, Escape, or selection.
+
+**Wired**
+- `App.jsx` renders `LoginPage` for the `/login` path.
+- `Dashboard.jsx` renders `ProfilePage` for `/dashboard/profile` and passes
+  `onSignOut` (→ `/login`).
+- `routes.js` adds `PROFILE_ITEM` and handles it in `navItemForPath` (kept out of
+  `NAV_ITEMS` so it stays in the account menu, not the section nav).
+- `Shell.jsx` / `TopBar.jsx` pass `onSignOut` and render `UserMenu`.
+- Landing "Log in" now points at `#/login`.
+
+**Bug fixed**
+- The global button reset (`button { border: none; background: transparent }`)
+  was **unlayered**, so it beat Tailwind utilities and every
+  `Button variant="primary"` / `danger` across the app rendered flat. Moved the
+  reset rules into `@layer base`; primary now `rgb(124,58,237)`, danger
+  `rgb(127,29,29)` — verified via computed styles.
+
+**Verification (actual, Playwright/chromium via `~/.proto/tools/bun/1.3.11/bun`):**
+- `#/login` renders (title, h1 "Sign in", 2 inputs); empty submit shows
+  "Enter your email and password."; valid submit → `#/dashboard`.
+- Account menu opens with `Profile`, `Settings`, `Sign out`; Profile →
+  `#/dashboard/profile` with heading "Profile" and panels
+  Identity/Profile/Password/Session; Sign out → `#/login`.
+- All 9 dashboard routes render with no JS/page errors.
+- `bun run lint` 0, `bun run build` 0, `bun run check:contrast` pass. Login and
+  profile screenshots inspected at 1440×900 and 390×844.
+
+**Remaining:** no real backend auth — login and profile state are local only.
+
 ## 2026-12-06 — How-it-works connector ends at node 04
 
 **Status:** Applied, committed (`c4df759`), pushed to `origin/main`.
