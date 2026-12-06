@@ -611,3 +611,11 @@ build 0, contrast pass.
 - Files changed: `frontend/src/features/landing/LandingPage.jsx`, `memory/PROJECT_STATE.md`, `memory/AGENT_LOG.md`.
 - Verification: Playwright/chromium via `~/.proto/tools/bun/1.3.11/bun` at 1920x1080, 1440x900, 1280x720, 1024x768 across progress 0/0.1/0.2/0.3/0.45/0.6/0.75/0.9/1.0 — worst card-card copy overlap 0 px^2 at every stop, no horizontal overflow, 0 console/page errors; cards stream 940 -> -954 (1440x900), visible count 0->1->2->4->6->6->4->2->0, statement y fixed at 223 then lifts to opacity 0; reduced motion static (transform none, position static, stage 1075px) at 1440 and 390; mobile single column 350px; lint 0, build 0, contrast pass.
 - Committed: yes — see below.
+
+## 2026-12-06 — Agent — Greywatch landing: drop the why cards, add What/Why/How
+- Task: user asked to remove the six statement cards, then to lay the landing out as "what is greywatch" before "why is greywatch", then "how it works".
+- Changes: deleted the six cards and the whole card stack (STATEMENT_CARDS, CARD_PLACEMENTS, StatementCard, the layout/collision/stream useGSAP block, ResizeObserver relayout, the three why refs, and now-unused lucide + ScrollTrigger imports). Rebuilt the page as hero -> #what (What is Greywatch) -> #why (Why Greywatch exists, now a plain centered section) -> #how (How it works: Collect/Normalize/Detect/Investigate). All revealed with AnimatedContent.
+- Files changed: `frontend/src/features/landing/LandingPage.jsx`, `memory/PROJECT_STATE.md`, `memory/AGENT_LOG.md`.
+- Verification: sections top/what/why/how at 1440x900, 1024x768, 390x844; 0 card nodes; steps render; no overflow; 0 console errors; lint 0, build 0, contrast pass; #what and #how screenshots inspected.
+- Committed `380d9b2` and pushed to `origin/main`; remote confirmed at `380d9b2`.
+- Superseded: the same-session card tweaks (vertical spacing, 3px blur, copy-through) are gone with the cards.

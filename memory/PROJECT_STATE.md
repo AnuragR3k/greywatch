@@ -1,5 +1,40 @@
 # Greywatch — Session Project State
 
+## 2026-12-06 — Landing: drop the why cards, add What / Why / How sections
+
+**Status:** Applied, committed (`380d9b2`), pushed to `origin/main`.
+
+The user asked to remove the six statement cards and structure the landing as
+"what is greywatch" → "why is greywatch" → "how it works".
+
+- Deleted the six translucent cards from `#why` and the whole card stack:
+  `STATEMENT_CARDS`, `CARD_PLACEMENTS`, `StatementCard`, the `useGSAP` block that
+  placed/collided/streamed them, the `ResizeObserver` + resize relayout, and the
+  `whyStageRef` / `whyInnerRef` / `whyTextRef` refs. Dropped the now-unused
+  lucide icon imports and the `ScrollTrigger` import.
+- Rebuilt the page order as: hero (`#top`) → **What is Greywatch** (`#what`) →
+  **Why Greywatch exists** (`#why`) → **How it works** (`#how`) → footer.
+- `#what`: pill + a two-column heading/paragraph
+  ("A small, self-hosted SIEM for Linux." + a description grounded in the README:
+  ingests SSH/sudo/Suricata into one event model, runs detection rules, focused
+  console; FastAPI + SQLite behind React).
+- `#why`: the statement is now a plain centered section (pill + headline +
+  paragraph), revealed with `AnimatedContent` — no pinned card stage.
+- `#how`: restored the four `WORKFLOW` steps (Collect / Normalize / Detect /
+  Investigate) as a 4-up card grid, `AnimatedContent` with stagger.
+
+**Verification (actual, Playwright/chromium via `~/.proto/tools/bun/1.3.11/bun`):**
+- Sections at 1440x900, 1024x768, 390x844 = `top, what, why, how`; `0`
+  `[data-why-card]` nodes; steps render Collect/Normalize/Detect/Investigate; no
+  horizontal overflow; 0 console/page errors.
+- Screenshots of `#what` and `#how` inspected visually.
+- `bun run lint` 0, `bun run build` 0 (pre-existing chunk-size warning),
+  `bun run check:contrast` all pass.
+
+**Note:** the earlier card tweaks made in this same session (wider vertical
+spacing, `backdrop-blur-[3px]`, copy showing through the cards) were superseded
+by removing the cards entirely, so they are not in the tree.
+
 ## 2026-12-06 — Landing "why" section: cards stream continuously past the statement
 
 **Status:** Applied, committing now.
