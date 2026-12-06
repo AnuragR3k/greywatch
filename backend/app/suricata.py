@@ -782,7 +782,7 @@ def collect_once(config: SuricataConfig | None = None) -> CollectResult:
         else:
             new_events = events
 
-        inserted_events, new_alerts, _new_incidents = siem._store_events_and_detect(
+        inserted_events, new_alerts, _new_incidents, _id_map = siem._store_events_and_detect(
             new_events, connection
         )
 

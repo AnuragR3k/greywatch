@@ -105,6 +105,7 @@ def _assert_migrated(path: Path) -> None:
         (2, "agents_and_api_keys"),
         (3, "audit_log_integrity"),
         (4, "audit_chain_order"),
+        (5, "notifications"),
     ]
 
 
@@ -144,7 +145,7 @@ def test_status_fresh_database(fresh_db: Path):
     assert result.stderr == ""
     assert "State: fresh" in result.stdout
     assert "Applied version: 0" in result.stdout
-    assert "Latest version: 4" in result.stdout
+    assert "Latest version: 5" in result.stdout
     assert "Ledger present: no" in result.stdout
 
 
@@ -154,7 +155,7 @@ def test_status_current_database(current_db: Path):
     assert result.returncode == 0
     assert result.stderr == ""
     assert "State: current" in result.stdout
-    assert "Applied version: 4" in result.stdout
+    assert "Applied version: 5" in result.stdout
     assert "Ledger present: yes" in result.stdout
 
 
@@ -181,11 +182,12 @@ def test_plan_fresh_database_lists_baseline(fresh_db: Path):
 
     assert result.returncode == 0
     assert result.stderr == ""
-    assert "Pending migrations (4):" in result.stdout
+    assert "Pending migrations (5):" in result.stdout
     assert "v1: baseline" in result.stdout
     assert "v2: agents_and_api_keys" in result.stdout
     assert "v3: audit_log_integrity" in result.stdout
     assert "v4: audit_chain_order" in result.stdout
+    assert "v5: notifications" in result.stdout
     # A plan preview is strictly read-only.
     assert fresh_db.read_bytes() == before
     _assert_unmigrated(fresh_db)
@@ -244,7 +246,7 @@ def test_migrate_interactive_confirmation_applies(fresh_db: Path):
     assert result.returncode == 0
     assert result.stderr == ""
     assert "Apply pending migrations? [y/N]" in result.stdout
-    assert "Applied 4 migration(s)" in result.stdout
+    assert "Applied 5 migration(s)" in result.stdout
     _assert_migrated(fresh_db)
 
 
@@ -280,7 +282,7 @@ def test_migrate_yes_bypasses_confirmation_and_applies(fresh_db: Path):
     assert result.returncode == 0
     assert result.stderr == ""
     assert "Apply pending migrations? [y/N]" not in result.stdout
-    assert "Applied 4 migration(s)" in result.stdout
+    assert "Applied 5 migration(s)" in result.stdout
     _assert_migrated(fresh_db)
 
 
@@ -292,7 +294,7 @@ def test_migrate_dry_run_does_not_mutate_or_prompt(fresh_db: Path):
     assert result.returncode == 0
     assert result.stderr == ""
     assert "Apply pending migrations? [y/N]" not in result.stdout
-    assert "Would apply 4 migration(s)" in result.stdout
+    assert "Would apply 5 migration(s)" in result.stdout
     assert fresh_db.read_bytes() == before
     _assert_unmigrated(fresh_db)
 
@@ -308,6 +310,7 @@ def test_migrate_yes_on_current_database_is_noop(current_db: Path):
         (2, "agents_and_api_keys"),
         (3, "audit_log_integrity"),
         (4, "audit_chain_order"),
+        (5, "notifications"),
     ]
 
 

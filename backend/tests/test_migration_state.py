@@ -540,41 +540,41 @@ def test_unversioned_current_schema(tmp_path, monkeypatch):
 
 
 def test_current_schema_no_ledger_is_pending_with_baseline(tmp_path, monkeypatch):
-    """Complete schema, no ledger, v1-v4 registered -> PENDING (actual behavior).
+    """Complete schema, no ledger, v1-v5 registered -> PENDING (actual behavior).
 
-    Per M4, UNVERSIONED requires an empty registry; with v1-v4 registered,
-    ``applied_version (0) < latest (4)`` yields PENDING.
+    Per M4, UNVERSIONED requires an empty registry; with v1-v5 registered,
+    ``applied_version (0) < latest (5)`` yields PENDING.
     """
     db_path = _current_db(tmp_path, monkeypatch)
-    report = inspect_path(db_path)  # default MIGRATIONS now contains v1-v4
+    report = inspect_path(db_path)  # default MIGRATIONS now contains v1-v5
     assert report.state is DatabaseState.PENDING
     assert report.applied_version == 0
-    assert report.latest_version == 4
+    assert report.latest_version == 5
     assert report.ledger_present is False
 
 
 def test_current_schema_with_baseline_ledger_is_current(tmp_path, monkeypatch):
-    """Complete schema + ledger (1, 'baseline') + v1-v4 registered -> PENDING."""
+    """Complete schema + ledger (1, 'baseline') + v1-v5 registered -> PENDING."""
     db_path = _current_db(tmp_path, monkeypatch)
     conn = _connect(db_path)
     _insert_ledger(conn, (1, "baseline", "t"))
     conn.close()
 
     report = inspect_path(db_path)  # default MIGRATIONS
-    # Has v1 but not v2-v4, so PENDING
+    # Has v1 but not v2-v5, so PENDING
     assert report.state is DatabaseState.PENDING
     assert report.applied_version == 1
-    assert report.latest_version == 4
+    assert report.latest_version == 5
     assert report.ledger_present is True
 
 
 def test_core_schema_with_full_ledger_is_inconsistent(tmp_path, monkeypatch):
-    """A v1-only schema must not pass as CURRENT just because the ledger says v4.
+    """A v1-only schema must not pass as CURRENT just because the ledger says v5.
 
     This is the M3 regression: ``initialize_database()`` creates only the five
-    core tables, so a ledger claiming the agent/audit migrations were applied
-    is a ledger/schema disagreement. Verification must report the missing
-    tables, columns, indexes, and foreign keys by name.
+    core tables, so a ledger claiming the agent/audit/notification migrations
+    were applied is a ledger/schema disagreement. Verification must report the
+    missing tables, columns, indexes, and foreign keys by name.
     """
     db_path = _current_db(tmp_path, monkeypatch)
     conn = _connect(db_path)
@@ -584,13 +584,14 @@ def test_core_schema_with_full_ledger_is_inconsistent(tmp_path, monkeypatch):
         (2, "agents_and_api_keys", "t"),
         (3, "audit_log_integrity", "t"),
         (4, "audit_chain_order", "t"),
+        (5, "notifications", "t"),
     )
     conn.close()
 
     report = inspect_path(db_path)  # default MIGRATIONS
     assert report.state is DatabaseState.INCONSISTENT
-    assert report.applied_version == 4
-    assert report.latest_version == 4
+    assert report.applied_version == 5
+    assert report.latest_version == 5
     assert report.ledger_present is True
     assert report.differences is not None
     assert {"agents", "api_keys", "audit_log"} <= set(
@@ -1977,10 +1978,10 @@ def test_genuine_corrupt_still_classified_as_corrupt(tmp_path, monkeypatch):
 
 
 def test_baseline_registry_contains_v1_and_v2():
-    """MIGRATIONS contains four entries through version 4 'audit_chain_order'."""
+    """MIGRATIONS contains five entries through version 5 'notifications'."""
     from backend.app.migration_registry import MIGRATIONS
 
-    assert len(MIGRATIONS) == 4
+    assert len(MIGRATIONS) == 5
     assert MIGRATIONS[0].version == 1
     assert MIGRATIONS[0].name == "baseline"
     assert MIGRATIONS[1].version == 2
@@ -1989,13 +1990,15 @@ def test_baseline_registry_contains_v1_and_v2():
     assert MIGRATIONS[2].name == "audit_log_integrity"
     assert MIGRATIONS[3].version == 4
     assert MIGRATIONS[3].name == "audit_chain_order"
+    assert MIGRATIONS[4].version == 5
+    assert MIGRATIONS[4].name == "notifications"
 
 
 def test_baseline_registry_latest_version_is_4():
-    """latest_version() returns 4 with the shipped migrations."""
+    """latest_version() returns 5 with the shipped migrations."""
     from backend.app.migration_registry import latest_version
 
-    assert latest_version() == 4
+    assert latest_version() == 5
 
 
 def test_baseline_registry_validation_accepts_it():
@@ -2020,18 +2023,18 @@ def test_baseline_ledger_name_mismatch_is_rejected(tmp_path, monkeypatch):
 def test_baseline_ledger_unknown_version_is_rejected(tmp_path, monkeypatch):
     """A ledger entry for an unregistered version is rejected, not silently accepted.
 
-    Applied version 5 > latest (3) is classified as NEWER (not silently accepted
+    Applied version 6 > latest (5) is classified as NEWER (not silently accepted
     as CURRENT). An invalid applied version (0) is INCONSISTENT.
     """
     db_path = _current_db(tmp_path, monkeypatch)
     conn = _connect(db_path)
-    _insert_ledger(conn, (5, "something", "t"))  # unknown to the registry, > latest
+    _insert_ledger(conn, (6, "something", "t"))  # unknown to the registry, > latest
     conn.close()
 
     report = inspect_path(db_path)  # default MIGRATIONS
     assert report.state is DatabaseState.NEWER  # not silently accepted as current
-    assert report.applied_version == 5
-    assert report.latest_version == 4
+    assert report.applied_version == 6
+    assert report.latest_version == 5
 
 
 def test_initialize_database_fingerprint_matches_expected(tmp_path, monkeypatch):

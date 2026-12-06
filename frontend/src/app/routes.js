@@ -11,6 +11,7 @@ import {
   KeyRound,
   Settings,
   UserRound,
+  BellRing,
 } from 'lucide-react'
 
 export const LANDING_PATH = '/dashboard'
@@ -27,6 +28,18 @@ export const PROFILE_ITEM = {
   subtitle: 'Your operator identity and session',
 }
 
+// A Settings sub-section rather than a ninth top-level nav item, so the
+// horizontal nav stays readable at 1024px. `navPath` keeps Settings highlighted.
+export const NOTIFICATIONS_ITEM = {
+  key: 'notifications',
+  label: 'Notifications',
+  path: '/dashboard/settings/notifications',
+  navPath: '/dashboard/settings',
+  icon: BellRing,
+  title: 'Notifications',
+  subtitle: 'Alert delivery targets, routing, and delivery log',
+}
+
 export const NAV_ITEMS = [
   { key: 'overview', label: 'Overview', path: '/dashboard', icon: LayoutDashboard, title: 'Overview', subtitle: 'Operating state, detections, and collector health' },
   { key: 'alerts', label: 'Alerts', path: '/dashboard/alerts', icon: ShieldAlert, title: 'Alerts', subtitle: 'Detected alerts requiring investigation' },
@@ -39,6 +52,7 @@ export const NAV_ITEMS = [
 ]
 
 export function navItemForPath(path) {
+  if (path.startsWith(NOTIFICATIONS_ITEM.path)) return NOTIFICATIONS_ITEM
   if (path.startsWith(PROFILE_ITEM.path)) return PROFILE_ITEM
   const exact = NAV_ITEMS.find((item) => item.path === path)
   if (exact) return exact

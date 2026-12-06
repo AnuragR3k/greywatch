@@ -193,13 +193,14 @@ def test_trust_boundary_and_rate_limiter_use_same_token(monkeypatch):
     result = _check_trust_boundary(req)
     assert result == (401, "Authentication required")
 
-    # Rate limiter derives its key from the token value.
-    from backend.app.main import RateLimitMiddleware
+    # Rate limiter derives its key from the token value and category.
+    from backend.app.main import RateLimitMiddleware, _category_for_path
 
     middleware = RateLimitMiddleware(lambda s, r, snd: None)
     scope = {"type": "http", "client": ("127.0.0.1", 54321), "headers": []}
-    key = middleware._client_key(scope)
-    assert key == ("token", TOKEN)
+    category = _category_for_path("/api/v1/events/ingest")
+    key = middleware._client_key(scope, category)
+    assert key == ("token", TOKEN, category)
 
 
 # --------------------------------------------------------------------------- #

@@ -39,6 +39,7 @@ from .siem import (
 )
 from . import collector
 from . import suricata
+from . import notify
 from .migration_state import ensure_database_file_exists, inspect_path, DatabaseState
 from .migrations.runner import migrate, MigrationError, MigrationStateError, MigrationConflictError
 from .agents import (
@@ -175,6 +176,27 @@ def get_api_token() -> str | None:
     if not token:
         return None
     return token
+
+
+def get_operator_name() -> str:
+    """Return the configured operator display name.
+
+    Greywatch is single-operator: this is a configuration label, not an
+    authenticated identity. Reads ``GREYWATCH_OPERATOR_NAME`` on every call so
+    tests stay hermetic via ``monkeypatch.setenv``. Unset, empty, or
+    whitespace-only falls back to ``"Operator"``.
+    """
+    return (os.environ.get("GREYWATCH_OPERATOR_NAME") or "").strip() or "Operator"
+
+
+def get_operator_email() -> str | None:
+    """Return the configured operator email, or ``None`` when unset/empty.
+
+    Reads ``GREYWATCH_OPERATOR_EMAIL`` on every call (hermetic under tests). An
+    unset or blank value is reported as ``null`` -- there is no user store to
+    look one up in.
+    """
+    return (os.environ.get("GREYWATCH_OPERATOR_EMAIL") or "").strip() or None
 
 
 def _credentials_match(provided: str, expected: str) -> bool:
@@ -414,20 +436,21 @@ class RateLimitMiddleware:
         #: bucket key -> [tokens, last_update]
         self._buckets: dict[object, list] = {}
 
-    def _client_key(self, scope) -> object:
+    def _client_key(self, scope, category: str | None) -> object:
         """Derive a rate-limit key from the request, never forwarding headers.
 
-        In token mode (``GREYWATCH_API_TOKEN`` set) all authenticated callers
-        share one bucket keyed by the token value itself (shared-secret model).
-        In loopback mode the key is the ASGI peer host. The raw token is used
-        only as an internal dictionary key and is never logged or returned.
+        In token mode (``GREYWATCH_API_TOKEN`` set) authenticated callers get a
+        bucket per (token, category) so ingestion/reads/collector/alert_close
+        have independent limits. In loopback mode the key is (ip, host,
+        category). The raw token is used only as an internal dictionary key and
+        is never logged or returned.
         """
         token = get_api_token()
         if token:
-            return ("token", token)
+            return ("token", token, category)
         client = scope.get("client")
         host = client[0] if client else None
-        return ("ip", host or "unknown")
+        return ("ip", host or "unknown", category)
 
     def _limit_for_path(self, path: str, cfg: RateLimitConfig) -> int | None:
         """Return the requests-per-minute limit for a path, or None if exempt."""
@@ -453,7 +476,8 @@ class RateLimitMiddleware:
             await self.app(scope, receive, send)
             return
 
-        key = self._client_key(scope)
+        category = _category_for_path(path)
+        key = self._client_key(scope, category)
         now = self.clock()
         refill_per_sec = limit / 60.0
         capacity = limit * cfg.burst_multiplier
@@ -837,11 +861,20 @@ async def lifespan(app: FastAPI):
     from .siem import _set_schema_managed_by_runner
     _set_schema_managed_by_runner()
 
+    # 9. Start the background notification outbox drainer. It delivers asynchronously
+    # so ingest never waits on a remote target. Disable with
+    # GREYWATCH_NOTIFY_WORKER=0.
+    try:
+        notify.start_worker()
+    except Exception:  # pragma: no cover - a worker failure must not block startup
+        logger.exception("failed to start notification outbox worker")
+
     logger.info("Database startup initialization complete")
 
     yield
 
-    # Shutdown: nothing to clean up
+    # Shutdown: stop the outbox worker cleanly.
+    notify.stop_worker()
 
 
 app = FastAPI(
@@ -931,6 +964,19 @@ def _is_loopback_host(host: str | None) -> bool:
 PUBLIC_PATHS = frozenset({"/", "/health"})
 
 
+def _record_auth_method(request: Request, method: str) -> None:
+    """Expose the resolved trust method on the request for downstream handlers.
+
+    Best-effort by design: ``_check_trust_boundary`` is also exercised directly
+    by unit tests through lightweight fake requests that implement only
+    ``client``/``headers``/``url``. Recording the method must never change the
+    accept/reject outcome, so a request without a ``state`` is simply skipped.
+    """
+    state = getattr(request, "state", None)
+    if state is not None:
+        state.auth_method = method
+
+
 def _check_trust_boundary(request: Request) -> tuple[int, str] | None:
     """Evaluate Greywatch's trust boundary for a single request.
 
@@ -1001,6 +1047,7 @@ def _check_trust_boundary(request: Request) -> tuple[int, str] | None:
         # Attach agent context to request for downstream use
         request.state.agent = result.agent
         request.state.api_key = result.api_key
+        _record_auth_method(request, "agent")
         return None
 
     # Legacy token authentication (GREYWATCH_API_TOKEN). The proxy-injected
@@ -1017,9 +1064,16 @@ def _check_trust_boundary(request: Request) -> tuple[int, str] | None:
             for candidate in candidates
         ):
             return 401, "Authentication required"
+        # Expose the resolved method so handlers (e.g. GET /api/v1/me) can
+        # report the genuine trust path without re-deriving it. A Caddy-fronted
+        # session authenticates with the proxy-injected shared token and is
+        # indistinguishable here from a direct token client, so it reports
+        # "token" (see get_me).
+        _record_auth_method(request, "token")
         return None
 
     # Loopback mode (default)
+    _record_auth_method(request, "loopback")
     if os.environ.get("GREYWATCH_API_LOOPBACK_ONLY", "1").lower() in (
         "0",
         "false",
@@ -1132,7 +1186,10 @@ _HEALTH_WINDOW_SECONDS = 60.0
 
 
 @app.get("/health", tags=["meta"])
-def health(request: Request):
+def health(
+    request: Request,
+    schema_check: bool = Query(default=False),
+):
     # Simple in-memory rate limit: 60 requests per minute per client IP.
     client_ip = request.client.host if request.client else "unknown"
     now = time.time()
@@ -1172,13 +1229,91 @@ def health(request: Request):
     # Get migration status from app state
     migration_applied = getattr(request.app.state, "migration_applied", 0)
 
-    return {
+    body = {
         "status": "ok" if schema_ready else "degraded",
         "service": "greywatch-api",
         "version": "0.2.0",
         "schema_ready": schema_ready,
         "migration_applied": migration_applied,
         "database_state": database_state,
+    }
+
+    # API-004: opt-in, read-only schema inspection. This is deliberately off by
+    # default so the routine boot probe stays cheap; when requested it uses the
+    # read-only ``inspect_path`` (which never writes to the database or its
+    # directory) and never raises -- a failed check degrades the report only.
+    if schema_check:
+        body["schema"] = _schema_health_report(db_path)
+
+    return body
+
+
+def _schema_health_report(db_path) -> dict:
+    """Return a read-only schema/summary report for the ``/health`` check.
+
+    Uses :func:`backend.app.migration_state.inspect_path`, which opens the
+    database ``mode=ro`` (copying WAL companions to a temp directory when
+    needed) so the original database and its directory are never modified.
+    Any failure is reported as ``state="unreadable"`` rather than raised, so
+    the health endpoint never returns a 500 for a schema-check request.
+    """
+    try:
+        from .migration_state import inspect_path
+
+        report = inspect_path(db_path)
+        return {
+            "state": report.state.value if report.state is not None else None,
+            "applied_version": report.applied_version,
+            "latest_version": report.latest_version,
+            "ledger_present": report.ledger_present,
+            "detail": report.detail,
+        }
+    except Exception as exc:  # noqa: BLE001 - health must never raise
+        return {"state": "unreadable", "detail": f"{type(exc).__name__}: {exc}"}
+
+
+@app.get("/api/v1/me", tags=["meta"])
+def get_me(request: Request):
+    """Return the effective operator session for the current request.
+
+    Greywatch is deliberately single-operator: there is no user database. This
+    endpoint reports *how the current request authenticated*, so the profile UI
+    can render the genuine session instead of placeholder data. Reaching this
+    handler already proves the request passed the trust boundary, so
+    ``authenticated`` is always ``true``; the endpoint never claims more.
+
+    ``method`` is the trust path the boundary resolved
+    (``request.state.auth_method``):
+
+    * ``"loopback"`` -- no ``GREYWATCH_API_TOKEN`` is configured and the caller
+      is the local/trusted host (or ``GREYWATCH_API_LOOPBACK_ONLY=0`` is set and
+      no credential is enforced).
+    * ``"token"`` -- the request authenticated with the shared
+      ``GREYWATCH_API_TOKEN`` (Bearer, ``X-Greywatch-Token``, or ``X-API-Key``).
+      **The backend cannot distinguish a direct token client from a
+      Caddy-fronted session**: Caddy terminates basic auth and injects that same
+      token, so a basic-auth session reports ``"token"``.
+
+    Agent API keys (``gw_*``) are restricted to the ingestion endpoint and can
+    never reach this route, so ``method`` is never ``"agent"`` here.
+
+    ``operator`` is configuration, not an authenticated identity:
+    ``GREYWATCH_OPERATOR_NAME`` (default ``"Operator"``) and the optional
+    ``GREYWATCH_OPERATOR_EMAIL`` (``null`` when unset).
+    """
+    method = getattr(request.state, "auth_method", "loopback")
+    if method not in ("loopback", "token"):
+        # Defensive only: agent keys are forbidden off the ingest route, so an
+        # "agent" value cannot legitimately reach here. Never surface an
+        # unexpected internal value as if it were a session method.
+        method = "token" if get_api_token() else "loopback"
+    return {
+        "method": method,
+        "authenticated": True,
+        "operator": {
+            "name": get_operator_name(),
+            "email": get_operator_email(),
+        },
     }
 
 
@@ -1194,6 +1329,12 @@ def ingest(request: IngestRequest, http_request: Request):
     client-generated stable identifier). Replaying the same identifier does not
     insert a duplicate event or increment detection counts; see
     :func:`backend.app.siem.ingest_lines` for the count contract.
+
+    The response now includes ``id_map``: a list parallel to the input
+    ``lines`` where each entry is ``{"id": <db_id>, "source_record_id": <eid>}``
+    for inserted events, or ``null`` for skipped lines (duplicates, integrity
+    races, or unparsable). This lets clients map their client-generated
+    identifiers to the stored event rows.
 
     Agent attribution: if authenticated with an agent API key, events are
     automatically attributed to that agent. The agent identity comes from the
@@ -1212,8 +1353,15 @@ def ingest(request: IngestRequest, http_request: Request):
 @app.get("/api/v1/events", tags=["events"])
 def get_events(
     limit: int = Query(default=100, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
 ):
-    events = list_events(limit)
+    """List stored events, newest first, with server-side pagination.
+
+    ``count`` is the number of events on this page; ``offset`` skips the first
+    ``offset`` matching rows. The response shape (``count``/``events``) is
+    unchanged, and ``offset=0`` (the default) preserves the original behavior.
+    """
+    events = list_events(limit, offset)
     return {"count": len(events), "events": events}
 
 
@@ -1640,3 +1788,112 @@ def admin_get_audit_log(
         "count": len(entries),
         "entries": entries,
     }
+
+
+# =============================================================================
+# Notification Delivery Endpoints (Admin Only)
+# =============================================================================
+
+
+class NotificationWebhookInput(BaseModel):
+    url: str | None = Field(default=None, max_length=2048)
+    secret: str | None = Field(default=None, max_length=1024)
+
+
+class NotificationEmailInput(BaseModel):
+    to: list[str] | None = None
+    from_: str | None = Field(default=None, alias="from", max_length=320)
+
+
+class NotificationTargetCreate(BaseModel):
+    name: str = Field(..., min_length=1, max_length=128)
+    type: Literal["webhook", "email"]
+    enabled: bool = True
+    min_severity: Literal["low", "medium", "high"] = "low"
+    rule_ids: list[str] | None = None
+    webhook: NotificationWebhookInput | None = None
+    email: NotificationEmailInput | None = None
+    digest_seconds: int | None = Field(default=None, ge=0, le=86400)
+
+
+class NotificationTargetUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=128)
+    type: Literal["webhook", "email"] | None = None
+    enabled: bool | None = None
+    min_severity: Literal["low", "medium", "high"] | None = None
+    rule_ids: list[str] | None = None
+    webhook: NotificationWebhookInput | None = None
+    email: NotificationEmailInput | None = None
+    digest_seconds: int | None = Field(default=None, ge=0, le=86400)
+
+
+class NotificationTestRequest(BaseModel):
+    id: int
+
+
+@app.get("/api/v1/admin/notifications", tags=["admin", "notifications"])
+def admin_list_notifications():
+    """List configured notification targets (admin only).
+
+    Webhook secrets are never returned; only ``webhook.has_secret``.
+    """
+    targets = notify.list_targets()
+    return {"count": len(targets), "targets": targets}
+
+
+@app.post("/api/v1/admin/notifications", tags=["admin", "notifications"])
+def admin_create_notification(request: NotificationTargetCreate):
+    """Create a notification target (admin only)."""
+    try:
+        target = notify.create_target(request.model_dump(by_alias=True))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    return target
+
+
+@app.patch("/api/v1/admin/notifications/{notification_id}", tags=["admin", "notifications"])
+def admin_update_notification(notification_id: int, request: NotificationTargetUpdate):
+    """Update a notification target (admin only)."""
+    try:
+        target = notify.update_target(
+            notification_id,
+            request.model_dump(exclude_unset=True, by_alias=True),
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    if target is None:
+        raise HTTPException(status_code=404, detail="Notification target not found")
+    return target
+
+
+@app.delete("/api/v1/admin/notifications/{notification_id}", tags=["admin", "notifications"])
+def admin_delete_notification(notification_id: int):
+    """Delete a notification target and its queued deliveries (admin only)."""
+    if not notify.delete_target(notification_id):
+        raise HTTPException(status_code=404, detail="Notification target not found")
+    return {"id": notification_id, "deleted": True}
+
+
+@app.get(
+    "/api/v1/admin/notifications/{notification_id}/deliveries",
+    tags=["admin", "notifications"],
+)
+def admin_notification_deliveries(
+    notification_id: int,
+    limit: int = Query(default=50, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
+):
+    """Return the delivery log for a notification target (admin only)."""
+    if notify.get_target(notification_id) is None:
+        raise HTTPException(status_code=404, detail="Notification target not found")
+    return notify.list_deliveries(notification_id, limit=limit, offset=offset)
+
+
+@app.post("/api/v1/admin/notifications/test", tags=["admin", "notifications"])
+def admin_test_notification(request: NotificationTestRequest):
+    """Send a synthetic alert to one target synchronously (admin only)."""
+    try:
+        result = notify.send_test(request.id)
+    except KeyError:
+        raise HTTPException(status_code=404, detail="Notification target not found")
+    return {"sent": bool(result["sent"]), "delivery": result["delivery"]}

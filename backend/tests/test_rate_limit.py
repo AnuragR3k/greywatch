@@ -531,8 +531,9 @@ def test_bucket_store_is_bounded_with_eviction(tmp_path, monkeypatch):
     receive, _ = _request_receive()
     _run_middleware(middleware, make_scope("4.4.4.4"), receive)
     assert len(middleware._buckets) == 3
-    assert ("ip", "1.1.1.1") not in middleware._buckets
-    assert ("ip", "4.4.4.4") in middleware._buckets
+    # Keys now include category ("reads" for /api/v1/events)
+    assert ("ip", "1.1.1.1", "reads") not in middleware._buckets
+    assert ("ip", "4.4.4.4", "reads") in middleware._buckets
 
 
 # --------------------------------------------------------------------------- #

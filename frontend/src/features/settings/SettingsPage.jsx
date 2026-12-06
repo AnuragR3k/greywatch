@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/Badge'
 
 import { Skeleton } from '@/components/ui/Skeleton'
 import { describeApiError } from '@/lib/api/errors'
+import { SettingsTabs } from './SettingsTabs'
 
 function Row({ label, value, tone, hint }) {
   return (
@@ -36,7 +37,9 @@ export function SettingsPage() {
         : { tone: 'unavailable', label: 'Unreachable' }
 
   return (
-    <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+    <div className="flex flex-col gap-4">
+      <SettingsTabs active="configuration" />
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
       <Panel>
         <PanelHeader title="API service" subtitle="GET /health (public liveness probe)" icon={Server} />
         <div className="p-4">
@@ -95,6 +98,7 @@ export function SettingsPage() {
           <Row label="Remote dashboard" value="Reverse proxy required" hint="A static client cannot hold a server-side secret; remote dashboards must terminate authentication at a reverse proxy." />
         </div>
       </Panel>
+      </div>
     </div>
   )
 }

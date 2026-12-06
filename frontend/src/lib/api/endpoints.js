@@ -2,13 +2,25 @@
 // normalized data (arrays for collections, objects for single resources).
 
 import { get, post, request } from './client'
-import { API_PATHS, ALERT_STATUSES, DEFAULT_LIMIT, INCIDENT_STATUSES, MAX_LIMIT } from './config'
+import {
+  API_PATHS,
+  ALERT_STATUSES,
+  DEFAULT_LIMIT,
+  INCIDENT_STATUSES,
+  MAX_LIMIT,
+  NOTIFICATION_SEVERITIES,
+} from './config'
 
 const clampLimit = (n) => Math.min(Math.max(Number(n) || DEFAULT_LIMIT, 1), MAX_LIMIT)
 
 /* GET /health (public liveness probe) */
 export function fetchHealth(options = {}) {
   return get(API_PATHS.health, options)
+}
+
+/* GET /api/v1/me -> { method, authenticated, operator: { name, email } } */
+export function fetchMe(options = {}) {
+  return get(API_PATHS.me, options)
 }
 
 /* GET /api/v1/events?limit= -> event[] */
@@ -112,6 +124,79 @@ export function fetchSuricataStatus(options = {}) {
 /* POST /api/v1/suricata/collect */
 export function collectSuricata(options = {}) {
   return post(API_PATHS.suricataCollect, null, options)
+}
+
+/* --------------------------------------------------- admin / notifications */
+
+function normalizeTarget(row) {
+  if (!row || typeof row !== 'object') return null
+  const type = row.type === 'email' ? 'email' : 'webhook'
+  const minSeverity = NOTIFICATION_SEVERITIES.includes(row.min_severity)
+    ? row.min_severity
+    : 'low'
+  return {
+    ...row,
+    type,
+    min_severity: minSeverity,
+    rule_ids: Array.isArray(row.rule_ids) ? row.rule_ids : null,
+    webhook: type === 'webhook' ? (row.webhook || null) : null,
+    email: type === 'email' ? (row.email || null) : null,
+  }
+}
+
+/* GET /api/v1/admin/notifications -> { count, targets[] } */
+export async function fetchNotificationTargets({ signal } = {}) {
+  const data = await get(API_PATHS.adminNotifications, { signal })
+  const rows = Array.isArray(data?.targets) ? data.targets : []
+  return {
+    count: Number.isFinite(Number(data?.count)) ? Number(data.count) : rows.length,
+    targets: rows.map(normalizeTarget).filter(Boolean),
+  }
+}
+
+/* POST /api/v1/admin/notifications {body} -> Target */
+export function createNotificationTarget(payload, options = {}) {
+  return post(API_PATHS.adminNotifications, payload, options).then(normalizeTarget)
+}
+
+/* PATCH /api/v1/admin/notifications/{id} {body} -> Target */
+export function updateNotificationTarget(id, payload, options = {}) {
+  return request(API_PATHS.adminNotification(id), {
+    ...options,
+    method: 'PATCH',
+    body: payload,
+  }).then((res) => normalizeTarget(res.data))
+}
+
+/* DELETE /api/v1/admin/notifications/{id} -> { id, deleted: true } */
+export function deleteNotificationTarget(id, options = {}) {
+  return request(API_PATHS.adminNotification(id), {
+    ...options,
+    method: 'DELETE',
+  }).then((res) => res.data)
+}
+
+/* GET /api/v1/admin/notifications/{id}/deliveries?limit=&offset= */
+export async function fetchNotificationDeliveries(
+  targetId,
+  { limit = 10, offset = 0, signal } = {},
+) {
+  const params = new URLSearchParams({
+    limit: String(clampLimit(limit)),
+    offset: String(Math.max(Number(offset) || 0, 0)),
+  })
+  const data = await get(`${API_PATHS.adminNotificationDeliveries(targetId)}?${params}`, { signal })
+  const rows = Array.isArray(data?.deliveries) ? data.deliveries : []
+  return {
+    count: Number.isFinite(Number(data?.count)) ? Number(data.count) : rows.length,
+    total: Number.isFinite(Number(data?.total)) ? Number(data.total) : rows.length,
+    deliveries: rows,
+  }
+}
+
+/* POST /api/v1/admin/notifications/test { target_id } -> { sent, delivery } */
+export function sendTestNotification(payload, options = {}) {
+  return post(API_PATHS.adminNotificationTest, payload, options)
 }
 
 /* ----------------------------------------------------------- admin / agents */

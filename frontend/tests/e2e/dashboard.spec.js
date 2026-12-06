@@ -34,16 +34,17 @@ test.describe('Dashboard', () => {
     page,
   }) => {
     await page.goto('/#/dashboard')
-    await expect(page.locator('h1')).toContainText('Overview')
+    await expect(page.locator('h1')).toContainText(/overview/i)
 
     // KPI card shells render (values may be "—" when empty).
-    await expect(page.locator('text=Total events')).toBeVisible()
+    await expect(page.locator('text=Events · 24h')).toBeVisible()
     await expect(page.locator('text=Open alerts')).toBeVisible()
-    await expect(page.locator('text=High severity')).toBeVisible()
+    await expect(page.locator('text=Failed logins · 24h')).toBeVisible()
     await expect(page.locator('text=Active detections')).toBeVisible()
 
-    // System health panel is present.
-    await expect(page.locator('text=System health')).toBeVisible()
+    // Collector health panels are present (last run, checkpoint lag, state).
+    await expect(page.getByRole('heading', { name: 'Journal collector' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Suricata collector' })).toBeVisible()
   })
 
   test('records no uncaught page exceptions on the dashboard', async ({

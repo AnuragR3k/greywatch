@@ -58,6 +58,7 @@ export const API_CONFIG = {
 // Endpoint paths — the single place the real backend schema is referenced.
 export const API_PATHS = {
   health: '/health',
+  me: '/api/v1/me',
   events: '/api/v1/events',
   alerts: '/api/v1/alerts',
   alertDetail: (id) => `/api/v1/alerts/${id}`,
@@ -77,6 +78,10 @@ export const API_PATHS = {
   adminKeyRevoke: (id) => `/api/v1/admin/keys/${id}/revoke`,
   adminKeyRotate: (id) => `/api/v1/admin/keys/${id}/rotate`,
   adminAuditLog: '/api/v1/admin/audit-log',
+  adminNotifications: '/api/v1/admin/notifications',
+  adminNotification: (id) => `/api/v1/admin/notifications/${id}`,
+  adminNotificationDeliveries: (id) => `/api/v1/admin/notifications/${id}/deliveries`,
+  adminNotificationTest: '/api/v1/admin/notifications/test',
 }
 
 export const ALERT_STATUSES = ['open', 'closed', 'all']
@@ -93,6 +98,8 @@ export const AUDIT_EVENT_TYPES = [
   'key_rehashed',
   'auth_failure',
 ]
+export const NOTIFICATION_SEVERITIES = ['low', 'medium', 'high']
+export const DELIVERY_STATUSES = ['pending', 'sent', 'failed']
 export const DEFAULT_LIMIT = 100
 export const MAX_LIMIT = 500
 export const POLL_INTERVAL_MS = 15000

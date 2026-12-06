@@ -27,6 +27,7 @@ import { SignalCard } from './SignalCard'
 import { EventMix } from './EventMix'
 import { TriageGauge } from './TriageGauge'
 import { TriageFeed } from './TriageFeed'
+import { CollectorHealth } from './CollectorHealth'
 import { POLL_INTERVAL_MS } from '@/lib/api/config'
 
 /** Build a metric descriptor from a resource state. value is null unless it
@@ -235,6 +236,17 @@ export function OverviewPage() {
           <TriageGauge alerts={alerts.data} loading={alerts.loading} />
         </div>
       </div>
+
+      <CollectorHealth
+        journal={journal.data}
+        journalLoading={journal.loading}
+        journalError={journal.error}
+        refetchJournal={refetchJournal}
+        suricata={suricata.data}
+        suricataLoading={suricata.loading}
+        suricataError={suricata.error}
+        refetchSuricata={refetchSuricata}
+      />
     </div>
   )
 }

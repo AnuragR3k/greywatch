@@ -26,10 +26,22 @@ import {
   revokeAgentKey,
   rotateAgentKey,
   fetchAuditLog,
+  fetchMe,
+  fetchNotificationTargets,
+  createNotificationTarget,
+  updateNotificationTarget,
+  deleteNotificationTarget,
+  fetchNotificationDeliveries,
+  sendTestNotification,
 } from '@/lib/api/endpoints'
 
 export function useHealth() {
   return useResource((o = {}) => fetchHealth({ signal: o.signal }), 'health')
+}
+
+/** Effective operator identity for the current request (GET /api/v1/me). */
+export function useMe() {
+  return useResource((o = {}) => fetchMe({ signal: o.signal }), 'me')
 }
 
 export function useEvents({ limit = 100 } = {}) {
@@ -101,6 +113,44 @@ export function useJournalStatus() {
 
 export function useSuricataStatus() {
   return useResource((o = {}) => fetchSuricataStatus({ signal: o.signal }), 'suricata:status')
+}
+
+/* ------------------------------------------------------------ notifications */
+
+/** Notification delivery targets and their routing config. */
+export function useNotificationTargets() {
+  const resource = useResource(
+    (o = {}) => fetchNotificationTargets({ signal: o.signal }),
+    'notifications:targets',
+  )
+  return {
+    ...resource,
+    data: resource.data?.targets ?? null,
+    count: resource.data?.count ?? 0,
+  }
+}
+
+/** Delivery log for one target, newest first, with server-side paging. */
+export function useNotificationDeliveries(targetId, { pageSize = 10, page = 1 } = {}) {
+  const offset = Math.max(page - 1, 0) * pageSize
+  const resource = useResource(
+    (o = {}) =>
+      targetId != null
+        ? fetchNotificationDeliveries(targetId, {
+            limit: pageSize,
+            offset,
+            signal: o.signal,
+          })
+        : null,
+    `notifications:deliveries:${targetId ?? 'none'}:${pageSize}:${offset}`,
+    { immediate: targetId != null, enabled: targetId != null },
+  )
+  const data = resource.data
+  return {
+    ...resource,
+    data: data?.deliveries ?? null,
+    total: data?.total ?? 0,
+  }
 }
 
 /* ------------------------------------------------------------- admin reads */
@@ -233,4 +283,20 @@ export function useRevokeAgentKey() {
 
 export function useRotateAgentKey() {
   return useMutation((keyId) => rotateAgentKey(keyId))
+}
+
+export function useCreateNotificationTarget() {
+  return useMutation((payload) => createNotificationTarget(payload))
+}
+
+export function useUpdateNotificationTarget() {
+  return useMutation((id, payload) => updateNotificationTarget(id, payload))
+}
+
+export function useDeleteNotificationTarget() {
+  return useMutation((id) => deleteNotificationTarget(id))
+}
+
+export function useTestNotification() {
+  return useMutation((payload) => sendTestNotification(payload))
 }

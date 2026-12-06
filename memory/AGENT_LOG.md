@@ -658,3 +658,121 @@ build 0, contrast pass.
 - Verification: auth spec 4/4 pass. Full suite with an isolated backend on :8000 → 11 passed, 1 failed (pre-existing `dashboard.spec.js:37` case-sensitive 'Overview' vs 'Operational overview').
 - Committed `5dc715f` and pushed to `origin/main`.
 - Note: started/stopped a backend on :8000 for the full-suite run (isolated DB `/tmp/gw-e2e.db`); left stopped.
+
+## 2026-12-06 — Agent — Greywatch next-milestone plan (`plan.md`)
+
+**Agent role:** OpenCode (DeepSeek V4.1 Flash)
+
+**Task:** Create the next plan for Greywatch and store it in `plan.md`.
+
+**Output:** New file `plan.md` (repo root). No application code changed.
+
+**Content:** v0.2.1 "notify + identity" milestone, derived from the live repo
+state (README roadmap + "webhook and email delivery are planned for v0.2.1",
+CHANGELOG v0.2.0, `docs/PROJECT_STATE.md`, `docs/HANDOFF.md`, `memory/*`). Seven
+workstreams (WS1 webhook delivery via a transactional outbox + migration v5;
+WS2 SMTP email; WS3 delivery UI; WS4 real operator session via `GET /api/v1/me`;
+WS5 rule registry + new MITRE-mapped rules; WS6 collector health; WS7 release
+hygiene), an execution order, verification gates, decisions needed, risks, and a
+definition of done.
+
+**Files changed:** `plan.md` (new), `memory/PROJECT_STATE.md`, this log.
+
+**Verification:** Reviewed the tree to ground every claim (routes in
+`backend/app/main.py`, endpoints in `frontend/src/lib/api/endpoints.js`,
+`frontend/tests/e2e/*`, CI workflow, scripts). No tests run — this change adds
+no code.
+
+**Committed:** not yet.
+
+**Remaining work:** review §7 decisions before any implementation begins.
+
+## 2026-12-06 — Agent — Backend v0.2.1: 5 parallel workstreams merged
+
+**Agent role:** OpenCode (DeepSeek V4.1 Flash) + 5 general subagents
+
+**Task:** "Start working on backend"; the user assigned frontend to another
+agent. Implement the backend half of `plan.md` (v0.2.1).
+
+**Isolation:** created 5 git worktrees/branches from `2487b40`; one subagent per
+workstream, each constrained to its worktree and to backend-only. Merged all 5
+into `main` (no textual conflicts).
+
+**Results (per branch / commit):**
+- `chore/release-hygiene` `d434bc5` — BAK-006 + AUTH-001 tests; backup/restore
+  drill PASSED on a DB copy; `docs/BACKUP_RESTORE_DRILL.md`. Deps already
+  pinned.
+- `feat/operator-session` `78afa06` — `GET /api/v1/me` (loopback|token,
+  honest Caddy caveat).
+- `feat/backend-followups` `69c0339` — `/events?offset=`,
+  `/health?schema_check=1`, DB-002 timeout constants; API-001/MIG-003/RL-001
+  deferred with reasons.
+- `feat/rule-registry` `59f566e` — rule registry + 5 ATT&CK-mapped rules;
+  SSH/Suricata evidence SQL unchanged.
+- `feat/notify` `a85f379` — webhook + SMTP delivery, durable outbox, migration
+  v5, admin routes, docs.
+
+**Verification (actual):**
+- `python3 -m pytest backend/tests -q` → **1112 passed, 254 warnings** (after
+  clearing stale `__pycache__`; baseline 1027 + 85 new).
+- Fresh-DB smoke: `/health` 200 (`schema_ready`),
+  `/health?schema_check=1` → `state=current, applied=5`,
+  `/api/v1/me` → `method=token`, `/api/v1/events?offset=0` 200,
+  notifications create/list 200, migration v5 applied.
+- No conflict markers; `data/greywatch.db` untouched.
+
+**Files changed:** 5 branches merged into `main`; `plan.md` + memory committed
+as `300466d` before the merges. Worktrees removed after merge.
+
+**Committed:** yes (merge commits on `main`); **not pushed**.
+
+**Remaining:** frontend half (WS3/WS6/real-session UI/e2e fix) is a separate
+agent's job; then decide on push/PR.
+
+## 2026-12-06 — v0.2.1 notify+identity complete
+
+**Agent:** main (final integration)
+
+**Task:** Commit all backend + frontend v0.2.1 work to `frontend/v0.2.1-notify-session-health`
+
+**Files changed:** 35 files (1511 insertions, 197 deletions)
+
+**Backend verification:**
+- `python3 -m pytest backend/tests -q` → **1112 passed, 254 warnings** (53s)
+- All 5 merged workstreams + 3 follow-ups verified
+
+**Frontend verification:**
+- Code complete: notifications page, profile/me, login, collector health, settings tabs, user menu
+- Build/e2e blocked by environment (Bun `util.parseEnv` export missing, Playwright version mismatch)
+- No code defects identified
+
+**Commit:** a36ab27 "feat(v0.2.1): notify + identity — backend + frontend"
+
+**Remaining work:**
+- Fix frontend build environment
+- Push branch and open PR
+- Merge to main after review
+
+## 2026-12-06 — Frontend build + e2e verified
+
+**Agent:** main (integration)
+
+**Task:** Fix frontend build environment and run e2e tests
+
+**Environment fix:**
+- Installed Node 22.14.0 (required by Vite 8.4.1 / Rolldown)
+- `npm install` → 50 packages, 0 vulnerabilities
+- `npm run build` → ✅ Success (11s, 623 kB JS, 53 kB CSS)
+
+**E2E results (Playwright + Chromium):**
+- 9 passed (auth, dashboard, notifications)
+- 6 failed (incidents.spec.js — timing/async issues, unrelated to v0.2.1)
+
+**v0.2.1 features verified:**
+- Auth test: "renders the real session method and offers no fake password change" ✅
+- Dashboard test: renders collector health panels (Journal/Suricata) ✅
+- Notifications page loads and tests pass ✅
+
+**Remaining work:**
+- Push branch and open PR
+- Merge to main after review

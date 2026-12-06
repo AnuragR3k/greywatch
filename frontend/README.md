@@ -14,6 +14,17 @@ npm run dev      # Vite dev server; proxies /api and /health to 127.0.0.1:8000
 Start the backend first (`uvicorn backend.app.main:app --host 127.0.0.1 --port 8000`)
 so the dashboard can load real telemetry.
 
+### Demo config
+
+`vite.demo.config.js` is a deliberately kept demo variant: Vite on `:5174`
+proxying `/api` and `/health` to an isolated backend on `:8001` (for example a
+throwaway temp database), so a demo never touches the `:5173` → `:8000`
+development pair.
+
+```bash
+bunx vite --config vite.demo.config.js
+```
+
 ## Checks
 
 ```bash

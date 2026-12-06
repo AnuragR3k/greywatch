@@ -462,6 +462,78 @@ class TestBackupSelection:
 
 
 # --------------------------------------------------------------------------- #
+# Provenance (BAK-006)
+# --------------------------------------------------------------------------- #
+
+
+class TestBackupProvenance:
+    """BAK-006: a structurally valid SQLite file is not automatically a backup.
+
+    ``integrity_check`` and ``foreign_key_check`` only prove a file is a sound
+    SQLite database.  An unrelated database that happens to sit in the backup
+    directory under the ``greywatch.db.*`` prefix would otherwise be accepted
+    and restored over the live data.  The provenance check compares table sets,
+    so these tests use a live database that already has application tables
+    (``_legacy_ready_db``); the check is intentionally skipped for a fresh,
+    table-less live database.
+    """
+
+    def test_unrelated_sqlite_database_is_rejected(self, tmp_path):
+        db = _legacy_ready_db(tmp_path / "legacy.sqlite")
+        backup_dir = tmp_path / "backups"
+        backup_dir.mkdir()
+        unrelated = backup_dir / "greywatch.db.unrelated"
+        conn = sqlite3.connect(unrelated)
+        try:
+            conn.executescript(
+                """
+                CREATE TABLE notes (id INTEGER PRIMARY KEY, body TEXT);
+                INSERT INTO notes (body) VALUES ('unrelated database');
+                """
+            )
+            conn.commit()
+        finally:
+            conn.close()
+
+        # It is a perfectly valid SQLite database: the structural checks pass.
+        gw_db_backup.verify_database(str(unrelated), what="backup")
+
+        with pytest.raises(
+            BackupPreflightError,
+            match="missing required tables.*valid Greywatch database backup",
+        ):
+            run_backup_preflight(db, environ=_backup_env(backup_dir))
+
+    def test_backup_with_extra_tables_is_rejected(self, tmp_path):
+        db = _legacy_ready_db(tmp_path / "legacy.sqlite")
+        backup_dir = tmp_path / "backups"
+        backup = _backup(db, backup_dir)
+        # Add a table that never appears in a Greywatch database.
+        conn = sqlite3.connect(backup)
+        try:
+            conn.execute("CREATE TABLE attacker_notes (id INTEGER PRIMARY KEY)")
+            conn.commit()
+        finally:
+            conn.close()
+
+        gw_db_backup.verify_database(str(backup), what="backup")
+
+        with pytest.raises(
+            BackupPreflightError,
+            match="unexpected tables.*valid Greywatch database backup",
+        ):
+            run_backup_preflight(db, environ=_backup_env(backup_dir))
+
+    def test_matching_schema_backup_is_accepted(self, tmp_path):
+        """The provenance check must not over-reject a genuine backup."""
+        db = _legacy_ready_db(tmp_path / "legacy.sqlite")
+        backup_dir = tmp_path / "backups"
+        backup = _backup(db, backup_dir)
+
+        assert run_backup_preflight(db, environ=_backup_env(backup_dir)) == backup
+
+
+# --------------------------------------------------------------------------- #
 # Runner integration
 # --------------------------------------------------------------------------- #
 
@@ -493,9 +565,9 @@ class TestRunnerPreflight:
 
         result = migrate(str(db), dry_run=False)
 
-        assert result["applied"] == 4
+        assert result["applied"] == 5
         assert inspect_path(db).state == DatabaseState.CURRENT
-        assert _ledger_versions(db) == [1, 2, 3, 4]
+        assert _ledger_versions(db) == [1, 2, 3, 4, 5]
 
     def test_valid_backup_allows_migration(self, tmp_path, monkeypatch):
         db = _fresh_db(tmp_path / "db.sqlite")
@@ -506,9 +578,9 @@ class TestRunnerPreflight:
 
         result = migrate(str(db), dry_run=False)
 
-        assert result["applied"] == 4
+        assert result["applied"] == 5
         assert inspect_path(db).state == DatabaseState.CURRENT
-        assert _ledger_versions(db) == [1, 2, 3, 4]
+        assert _ledger_versions(db) == [1, 2, 3, 4, 5]
 
     def test_wal_mode_backup_is_accepted(self, tmp_path, monkeypatch):
         db = _fresh_db(tmp_path / "db.sqlite")
@@ -534,7 +606,7 @@ class TestRunnerPreflight:
 
         monkeypatch.setenv("GREYWATCH_REQUIRE_BACKUP", "1")
         monkeypatch.setenv("GREYWATCH_BACKUP_DIR", str(backup_dir))
-        assert migrate(str(db), dry_run=False)["applied"] == 4
+        assert migrate(str(db), dry_run=False)["applied"] == 5
         assert inspect_path(db).state == DatabaseState.CURRENT
 
     def test_legacy_database_migrates_with_valid_backup(self, tmp_path, monkeypatch):
@@ -546,9 +618,9 @@ class TestRunnerPreflight:
 
         result = migrate(str(db), dry_run=False)
 
-        assert result["applied"] == 4
+        assert result["applied"] == 5
         assert inspect_path(db).state == DatabaseState.CURRENT
-        assert _ledger_versions(db) == [1, 2, 3, 4]
+        assert _ledger_versions(db) == [1, 2, 3, 4, 5]
 
     def test_current_database_skips_preflight(self, tmp_path, monkeypatch):
         db = _fresh_db(tmp_path / "db.sqlite")
@@ -564,7 +636,7 @@ class TestRunnerPreflight:
         monkeypatch.setenv("GREYWATCH_REQUIRE_BACKUP", "1")
         monkeypatch.delenv("GREYWATCH_BACKUP_DIR", raising=False)
 
-        assert migrate(str(db), dry_run=True)["applied"] == 4
+        assert migrate(str(db), dry_run=True)["applied"] == 5
         assert _ledger_versions(db) == []
 
 
@@ -682,7 +754,7 @@ class TestManualCliPreflight:
         )
 
         assert result.returncode == 0, result.stderr
-        assert "Applied 4 migration(s)" in result.stdout
+        assert "Applied 5 migration(s)" in result.stdout
         assert inspect_path(db).state == DatabaseState.CURRENT
 
     def test_cli_default_fails_closed_when_backup_unset(self, tmp_path):
@@ -730,5 +802,5 @@ class TestManualCliPreflight:
         )
 
         assert result.returncode == 0, result.stderr
-        assert "Would apply 4 migration(s)" in result.stdout
+        assert "Would apply 5 migration(s)" in result.stdout
         assert _ledger_versions(db) == []
