@@ -10,10 +10,22 @@ import {
   AlertTriangle,
   KeyRound,
   Settings,
+  UserRound,
 } from 'lucide-react'
 
 export const LANDING_PATH = '/dashboard'
 export const DASHBOARD_ROOT = '/dashboard'
+
+// Reached from the account menu, not the section nav, so it is kept out of
+// NAV_ITEMS but still needs a title/subtitle for the shell header.
+export const PROFILE_ITEM = {
+  key: 'profile',
+  label: 'Profile',
+  path: '/dashboard/profile',
+  icon: UserRound,
+  title: 'Profile',
+  subtitle: 'Your operator identity and session',
+}
 
 export const NAV_ITEMS = [
   { key: 'overview', label: 'Overview', path: '/dashboard', icon: LayoutDashboard, title: 'Overview', subtitle: 'Operating state, detections, and collector health' },
@@ -27,6 +39,7 @@ export const NAV_ITEMS = [
 ]
 
 export function navItemForPath(path) {
+  if (path.startsWith(PROFILE_ITEM.path)) return PROFILE_ITEM
   const exact = NAV_ITEMS.find((item) => item.path === path)
   if (exact) return exact
   // longest-prefix match for nested routes

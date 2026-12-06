@@ -6,6 +6,7 @@ import { RefreshCw } from 'lucide-react'
 import { GithubIcon } from '@/components/icons/GithubIcon'
 import { StatusDot } from '@/components/ui/StatusDot'
 import { GreywatchLogo } from '@/components/icons/GreywatchLogo'
+import { UserMenu } from './UserMenu'
 import { cn } from '@/lib/utils'
 
 const GITHUB_URL = 'https://github.com/AnuragR3k/greywatch'
@@ -52,7 +53,7 @@ function NavLinks({ navItems, activePath, onNavigate, openAlerts }) {
   })
 }
 
-export function TopBar({ navItems = [], activePath, onNavigate, apiState, openAlerts = 0, onRefresh, refreshing }) {
+export function TopBar({ navItems = [], activePath, onNavigate, apiState, openAlerts = 0, onRefresh, refreshing, onSignOut }) {
   return (
     <header className="shrink-0 border-b border-white/[0.06] bg-[#0a0a0e]/85 backdrop-blur-md">
       <div className="mx-auto flex h-16 w-full max-w-[1480px] items-center gap-3 px-4 sm:px-6 lg:px-8">
@@ -99,6 +100,8 @@ export function TopBar({ navItems = [], activePath, onNavigate, apiState, openAl
           >
             <GithubIcon size={13} />
           </a>
+
+          <UserMenu onNavigate={onNavigate} onSignOut={onSignOut} />
         </div>
       </div>
 

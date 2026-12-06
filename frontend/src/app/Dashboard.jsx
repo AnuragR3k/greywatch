@@ -12,15 +12,17 @@ import { EventsPage } from '@/features/events/EventsPage'
 import { JournalPage } from '@/features/collectors/JournalPage'
 import { SuricataPage } from '@/features/collectors/SuricataPage'
 import { AgentsPage } from '@/features/agents/AgentsPage'
+import { ProfilePage } from '@/features/profile/ProfilePage'
 import { SettingsPage } from '@/features/settings/SettingsPage'
 
-function renderView(path, onNavigate) {
+function renderView(path, onNavigate, onSignOut) {
   if (path.startsWith('/dashboard/alerts')) return <AlertsPage />
   if (path.startsWith('/dashboard/incidents')) return <IncidentsPage />
   if (path.startsWith('/dashboard/events')) return <EventsPage />
   if (path.startsWith('/dashboard/journal')) return <JournalPage />
   if (path.startsWith('/dashboard/suricata')) return <SuricataPage />
   if (path.startsWith('/dashboard/agents')) return <AgentsPage />
+  if (path.startsWith('/dashboard/profile')) return <ProfilePage onSignOut={onSignOut} />
   if (path.startsWith('/dashboard/settings')) return <SettingsPage />
   return <OverviewPage onNavigate={onNavigate} />
 }
@@ -47,6 +49,8 @@ export function Dashboard({ path, navigate }) {
     setTimeout(() => setRefreshing(false), 700)
   }, [])
 
+  const handleSignOut = useCallback(() => navigate('/login'), [navigate])
+
   return (
     <Shell
       navItems={NAV_ITEMS}
@@ -58,8 +62,9 @@ export function Dashboard({ path, navigate }) {
       apiState={apiState}
       onRefresh={handleRefresh}
       refreshing={refreshing}
+      onSignOut={handleSignOut}
     >
-      {renderView(path, navigate)}
+      {renderView(path, navigate, handleSignOut)}
     </Shell>
   )
 }

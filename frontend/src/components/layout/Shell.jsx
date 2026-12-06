@@ -15,6 +15,7 @@ export function Shell({
   apiState = 'unknown',
   onRefresh,
   refreshing = false,
+  onSignOut,
   children,
 }) {
   const isOverview = activePath === '/dashboard'
@@ -30,6 +31,7 @@ export function Shell({
           apiState={apiState}
           onRefresh={onRefresh}
           refreshing={refreshing}
+          onSignOut={onSignOut}
         />
 
         <main className="min-w-0 flex-1 overflow-y-auto">
