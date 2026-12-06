@@ -177,6 +177,27 @@ def get_api_token() -> str | None:
     return token
 
 
+def get_operator_name() -> str:
+    """Return the configured operator display name.
+
+    Greywatch is single-operator: this is a configuration label, not an
+    authenticated identity. Reads ``GREYWATCH_OPERATOR_NAME`` on every call so
+    tests stay hermetic via ``monkeypatch.setenv``. Unset, empty, or
+    whitespace-only falls back to ``"Operator"``.
+    """
+    return (os.environ.get("GREYWATCH_OPERATOR_NAME") or "").strip() or "Operator"
+
+
+def get_operator_email() -> str | None:
+    """Return the configured operator email, or ``None`` when unset/empty.
+
+    Reads ``GREYWATCH_OPERATOR_EMAIL`` on every call (hermetic under tests). An
+    unset or blank value is reported as ``null`` -- there is no user store to
+    look one up in.
+    """
+    return (os.environ.get("GREYWATCH_OPERATOR_EMAIL") or "").strip() or None
+
+
 def _credentials_match(provided: str, expected: str) -> bool:
     """Constant-time credential comparison tolerant of non-ASCII input.
 
@@ -931,6 +952,19 @@ def _is_loopback_host(host: str | None) -> bool:
 PUBLIC_PATHS = frozenset({"/", "/health"})
 
 
+def _record_auth_method(request: Request, method: str) -> None:
+    """Expose the resolved trust method on the request for downstream handlers.
+
+    Best-effort by design: ``_check_trust_boundary`` is also exercised directly
+    by unit tests through lightweight fake requests that implement only
+    ``client``/``headers``/``url``. Recording the method must never change the
+    accept/reject outcome, so a request without a ``state`` is simply skipped.
+    """
+    state = getattr(request, "state", None)
+    if state is not None:
+        state.auth_method = method
+
+
 def _check_trust_boundary(request: Request) -> tuple[int, str] | None:
     """Evaluate Greywatch's trust boundary for a single request.
 
@@ -1001,6 +1035,7 @@ def _check_trust_boundary(request: Request) -> tuple[int, str] | None:
         # Attach agent context to request for downstream use
         request.state.agent = result.agent
         request.state.api_key = result.api_key
+        _record_auth_method(request, "agent")
         return None
 
     # Legacy token authentication (GREYWATCH_API_TOKEN). The proxy-injected
@@ -1017,9 +1052,16 @@ def _check_trust_boundary(request: Request) -> tuple[int, str] | None:
             for candidate in candidates
         ):
             return 401, "Authentication required"
+        # Expose the resolved method so handlers (e.g. GET /api/v1/me) can
+        # report the genuine trust path without re-deriving it. A Caddy-fronted
+        # session authenticates with the proxy-injected shared token and is
+        # indistinguishable here from a direct token client, so it reports
+        # "token" (see get_me).
+        _record_auth_method(request, "token")
         return None
 
     # Loopback mode (default)
+    _record_auth_method(request, "loopback")
     if os.environ.get("GREYWATCH_API_LOOPBACK_ONLY", "1").lower() in (
         "0",
         "false",
@@ -1179,6 +1221,51 @@ def health(request: Request):
         "schema_ready": schema_ready,
         "migration_applied": migration_applied,
         "database_state": database_state,
+    }
+
+
+@app.get("/api/v1/me", tags=["meta"])
+def get_me(request: Request):
+    """Return the effective operator session for the current request.
+
+    Greywatch is deliberately single-operator: there is no user database. This
+    endpoint reports *how the current request authenticated*, so the profile UI
+    can render the genuine session instead of placeholder data. Reaching this
+    handler already proves the request passed the trust boundary, so
+    ``authenticated`` is always ``true``; the endpoint never claims more.
+
+    ``method`` is the trust path the boundary resolved
+    (``request.state.auth_method``):
+
+    * ``"loopback"`` -- no ``GREYWATCH_API_TOKEN`` is configured and the caller
+      is the local/trusted host (or ``GREYWATCH_API_LOOPBACK_ONLY=0`` is set and
+      no credential is enforced).
+    * ``"token"`` -- the request authenticated with the shared
+      ``GREYWATCH_API_TOKEN`` (Bearer, ``X-Greywatch-Token``, or ``X-API-Key``).
+      **The backend cannot distinguish a direct token client from a
+      Caddy-fronted session**: Caddy terminates basic auth and injects that same
+      token, so a basic-auth session reports ``"token"``.
+
+    Agent API keys (``gw_*``) are restricted to the ingestion endpoint and can
+    never reach this route, so ``method`` is never ``"agent"`` here.
+
+    ``operator`` is configuration, not an authenticated identity:
+    ``GREYWATCH_OPERATOR_NAME`` (default ``"Operator"``) and the optional
+    ``GREYWATCH_OPERATOR_EMAIL`` (``null`` when unset).
+    """
+    method = getattr(request.state, "auth_method", "loopback")
+    if method not in ("loopback", "token"):
+        # Defensive only: agent keys are forbidden off the ingest route, so an
+        # "agent" value cannot legitimately reach here. Never surface an
+        # unexpected internal value as if it were a session method.
+        method = "token" if get_api_token() else "loopback"
+    return {
+        "method": method,
+        "authenticated": True,
+        "operator": {
+            "name": get_operator_name(),
+            "email": get_operator_email(),
+        },
     }
 
 
