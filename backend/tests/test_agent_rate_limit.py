@@ -22,6 +22,8 @@ Covered behaviors:
   * Legacy-token requests are not subject to per-agent limits.
   * The dual-credential request shape produced by Caddy (X-API-Key agent key
     plus shared Authorization) is still limited per agent.
+  * Malformed or non-positive ``GREYWATCH_AGENT_RATE_*`` values fail closed
+    with an actionable error (AUTH-001).
 """
 
 from __future__ import annotations
@@ -296,3 +298,79 @@ def test_caddy_dual_header_request_is_rate_limited_per_agent(
     assert legacy.status_code == 200
     assert len(ingest_calls) == 2
     assert ingest_calls[1]["agent_id"] is None
+
+
+# --------------------------------------------------------------------------- #
+# AUTH-001: fail-closed environment parsing
+# --------------------------------------------------------------------------- #
+
+
+class TestEnvParsingFailsClosed:
+    """Malformed per-agent rate-limit env values must fail closed (AUTH-001).
+
+    A bare ``int()``/``float()`` either crashed with a generic message or
+    silently accepted a non-positive limit (``0`` or a negative value), which
+    would disable the token bucket and leave the endpoint unthrottled.  Each
+    rejected value must raise a ``ValueError`` naming the offending variable so
+    the operator can fix the configuration instead of guessing.
+    """
+
+    @pytest.mark.parametrize("value", ["abc", "1.5", "-1", "0", "", "   "])
+    def test_positive_int_rejects_invalid(self, monkeypatch, value):
+        monkeypatch.setenv("GREYWATCH_AGENT_RATE_INGESTION", value)
+        with pytest.raises(ValueError, match="GREYWATCH_AGENT_RATE_INGESTION"):
+            agents_module._env_positive_int("GREYWATCH_AGENT_RATE_INGESTION", 60)
+
+    @pytest.mark.parametrize("value", ["abc", "-1.5", "-0.1", "0", ""])
+    def test_positive_float_rejects_invalid(self, monkeypatch, value):
+        monkeypatch.setenv("GREYWATCH_AGENT_RATE_BURST", value)
+        with pytest.raises(ValueError, match="GREYWATCH_AGENT_RATE_BURST"):
+            agents_module._env_positive_float("GREYWATCH_AGENT_RATE_BURST", 1.5)
+
+    def test_error_message_is_actionable(self, monkeypatch):
+        monkeypatch.setenv("GREYWATCH_AGENT_RATE_INGESTION", "-5")
+        with pytest.raises(ValueError, match="must be a positive integer"):
+            agents_module._env_positive_int("GREYWATCH_AGENT_RATE_INGESTION", 60)
+
+    def test_valid_values_are_returned(self, monkeypatch):
+        monkeypatch.setenv("GREYWATCH_AGENT_RATE_INGESTION", "42")
+        monkeypatch.setenv("GREYWATCH_AGENT_RATE_BURST", "2.5")
+        assert (
+            agents_module._env_positive_int("GREYWATCH_AGENT_RATE_INGESTION", 60)
+            == 42
+        )
+        assert (
+            agents_module._env_positive_float("GREYWATCH_AGENT_RATE_BURST", 1.5)
+            == 2.5
+        )
+
+    def test_unset_values_use_defaults(self, monkeypatch):
+        monkeypatch.delenv("GREYWATCH_AGENT_RATE_INGESTION", raising=False)
+        monkeypatch.delenv("GREYWATCH_AGENT_RATE_BURST", raising=False)
+        assert (
+            agents_module._env_positive_int("GREYWATCH_AGENT_RATE_INGESTION", 60)
+            == 60
+        )
+        assert (
+            agents_module._env_positive_float("GREYWATCH_AGENT_RATE_BURST", 1.5)
+            == 1.5
+        )
+
+    def test_get_config_rejects_malformed_env(self, monkeypatch):
+        monkeypatch.setenv("GREYWATCH_AGENT_RATE_INGESTION", "not-a-number")
+        with pytest.raises(ValueError, match="GREYWATCH_AGENT_RATE_INGESTION"):
+            agents_module.get_agent_rate_limit_config()
+
+    def test_get_config_rejects_non_positive_env(self, monkeypatch):
+        monkeypatch.setenv("GREYWATCH_AGENT_RATE_BURST", "-1")
+        with pytest.raises(ValueError, match="GREYWATCH_AGENT_RATE_BURST"):
+            agents_module.get_agent_rate_limit_config()
+
+    def test_check_fails_closed_before_consuming_a_token(self, monkeypatch):
+        """A malformed limit raises before any bucket lookup or token spend."""
+        import asyncio
+
+        monkeypatch.setenv("GREYWATCH_AGENT_RATE_INGESTION", "oops")
+        with pytest.raises(ValueError, match="GREYWATCH_AGENT_RATE_INGESTION"):
+            asyncio.run(agents_module.check_agent_rate_limit(1, "ingestion"))
+        assert agents_module._agent_buckets == {}

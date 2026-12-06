@@ -462,6 +462,78 @@ class TestBackupSelection:
 
 
 # --------------------------------------------------------------------------- #
+# Provenance (BAK-006)
+# --------------------------------------------------------------------------- #
+
+
+class TestBackupProvenance:
+    """BAK-006: a structurally valid SQLite file is not automatically a backup.
+
+    ``integrity_check`` and ``foreign_key_check`` only prove a file is a sound
+    SQLite database.  An unrelated database that happens to sit in the backup
+    directory under the ``greywatch.db.*`` prefix would otherwise be accepted
+    and restored over the live data.  The provenance check compares table sets,
+    so these tests use a live database that already has application tables
+    (``_legacy_ready_db``); the check is intentionally skipped for a fresh,
+    table-less live database.
+    """
+
+    def test_unrelated_sqlite_database_is_rejected(self, tmp_path):
+        db = _legacy_ready_db(tmp_path / "legacy.sqlite")
+        backup_dir = tmp_path / "backups"
+        backup_dir.mkdir()
+        unrelated = backup_dir / "greywatch.db.unrelated"
+        conn = sqlite3.connect(unrelated)
+        try:
+            conn.executescript(
+                """
+                CREATE TABLE notes (id INTEGER PRIMARY KEY, body TEXT);
+                INSERT INTO notes (body) VALUES ('unrelated database');
+                """
+            )
+            conn.commit()
+        finally:
+            conn.close()
+
+        # It is a perfectly valid SQLite database: the structural checks pass.
+        gw_db_backup.verify_database(str(unrelated), what="backup")
+
+        with pytest.raises(
+            BackupPreflightError,
+            match="missing required tables.*valid Greywatch database backup",
+        ):
+            run_backup_preflight(db, environ=_backup_env(backup_dir))
+
+    def test_backup_with_extra_tables_is_rejected(self, tmp_path):
+        db = _legacy_ready_db(tmp_path / "legacy.sqlite")
+        backup_dir = tmp_path / "backups"
+        backup = _backup(db, backup_dir)
+        # Add a table that never appears in a Greywatch database.
+        conn = sqlite3.connect(backup)
+        try:
+            conn.execute("CREATE TABLE attacker_notes (id INTEGER PRIMARY KEY)")
+            conn.commit()
+        finally:
+            conn.close()
+
+        gw_db_backup.verify_database(str(backup), what="backup")
+
+        with pytest.raises(
+            BackupPreflightError,
+            match="unexpected tables.*valid Greywatch database backup",
+        ):
+            run_backup_preflight(db, environ=_backup_env(backup_dir))
+
+    def test_matching_schema_backup_is_accepted(self, tmp_path):
+        """The provenance check must not over-reject a genuine backup."""
+        db = _legacy_ready_db(tmp_path / "legacy.sqlite")
+        backup_dir = tmp_path / "backups"
+        backup = _backup(db, backup_dir)
+
+        assert run_backup_preflight(db, environ=_backup_env(backup_dir)) == backup
+
+
+# --------------------------------------------------------------------------- #
 # Runner integration
 # --------------------------------------------------------------------------- #
 
