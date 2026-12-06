@@ -2,11 +2,13 @@
 
 Operator reference for agent and API-key administration in Greywatch v0.2.
 
-> **Scope:** this document covers the ten administration routes registered under
-> `/api/v1/admin/`. The independent audit brief referred to "13 agent/API-key
-> administration endpoints"; inspection of `backend/app/main.py` on branch
-> `feat/migration-startup-integration` finds **10**. The inventory below is
-> verified against the running FastAPI route table, not the brief's count.
+> **Scope:** this document covers the administration routes registered under
+> `/api/v1/admin/`: the ten agent/API-key routes (v0.2.0) and the six
+> notification-delivery routes (v0.2.1, documented in §9). The independent
+> audit brief referred to "13 agent/API-key administration endpoints";
+> inspection of `backend/app/main.py` finds **10** agent/key routes. The
+> inventory below is verified against the running FastAPI route table, not the
+> brief's count.
 
 ## 1. Authentication and authorization
 
@@ -75,6 +77,8 @@ total row count.
 | 8 | POST | `/api/v1/admin/keys/{key_id}/revoke` | Revoke a key | Yes | `key_revoked` |
 | 9 | POST | `/api/v1/admin/keys/{key_id}/rotate` | Revoke old key, create replacement | Yes | `key_rotated` |
 | 10 | GET | `/api/v1/admin/audit-log` | Read audit records | No | — |
+
+The six notification-delivery routes added in v0.2.1 are inventoried in §9.
 
 Common error responses:
 
@@ -541,3 +545,58 @@ Key listing is not paginated. Audit records can be filtered by `agent_id` and
 10. **Do not expose `/docs`, `/openapi.json`, or the admin API directly.** The
     supplied Caddy deployment does not proxy the docs routes, and `/api/*`
     remains behind proxy authentication plus the backend shared token.
+
+## 9. Notification delivery endpoints (v0.2.1)
+
+All six routes are protected by the same trust boundary as the agent routes
+(shared token or loopback; `gw_...` agent keys are denied). Success is
+**HTTP 200**. Full behavior and payload/signature details are in
+[`NOTIFICATIONS.md`](NOTIFICATIONS.md).
+
+| # | Method | Path | Purpose |
+|---|---|---|---|
+| 11 | GET | `/api/v1/admin/notifications` | List notification targets |
+| 12 | POST | `/api/v1/admin/notifications` | Create a target |
+| 13 | PATCH | `/api/v1/admin/notifications/{notification_id}` | Update a target (partial) |
+| 14 | DELETE | `/api/v1/admin/notifications/{notification_id}` | Delete a target and its deliveries |
+| 15 | GET | `/api/v1/admin/notifications/{notification_id}/deliveries` | Delivery log |
+| 16 | POST | `/api/v1/admin/notifications/test` | Send a synthetic test alert |
+
+Target representation. **Webhook secrets are never returned**; only
+`webhook.has_secret`. Email targets always include a (possibly empty) `to` list.
+
+```json
+{
+  "id": 3,
+  "name": "soc-webhook",
+  "type": "webhook",
+  "enabled": true,
+  "min_severity": "high",
+  "rule_ids": ["SSH_BRUTE_FORCE"],
+  "webhook": {"url": "https://soc.example/hooks/greywatch", "has_secret": true},
+  "email": {"to": [], "from": null},
+  "created_at": "2026-12-06T12:00:00+00:00",
+  "updated_at": "2026-12-06T12:00:00+00:00"
+}
+```
+
+- `GET /api/v1/admin/notifications` → `{"count": n, "targets": [...]}`.
+- `POST` body: `name`, `type` (`webhook`|`email`), optional `enabled`,
+  `min_severity`, `rule_ids`, `digest_seconds`, and `webhook` (`url`,
+  `secret`) or `email` (`to`, `from`). A webhook target requires `webhook.url`;
+  an email target requires `email.to` and `email.from`. Duplicate names and
+  invalid routing fields return **400**.
+- `PATCH` accepts any subset of the create fields. `webhook`/`email` objects
+  merge with stored values; omitting a field leaves it unchanged.
+- `GET .../{id}/deliveries?limit=50&offset=0` →
+  `{"count": <page size>, "total": <all for target>, "deliveries": [...]}`,
+  newest first. Delivery items: `id`, `target_id`, `alert_id`, `status`
+  (`pending`|`sent`|`failed`), `attempts`, `response_code`, `error`,
+  `created_at`, `updated_at`. `alert_id` is `null` for synthetic test
+  deliveries.
+- `POST /api/v1/admin/notifications/test` body `{"id": <target_id>}` →
+  `{"sent": <bool>, "delivery": {...}}`. The delivery is delivered
+  synchronously and recorded in the same log.
+
+Error responses follow §2: unknown target IDs are **404**, invalid or
+duplicate configuration is **400**, and validation failures are **422**.

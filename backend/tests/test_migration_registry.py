@@ -86,8 +86,8 @@ def test_empty_registry_is_valid():
 
 
 def test_default_registry_contains_baseline():
-    """The shipped registry contains migrations v1 through v4."""
-    assert len(MIGRATIONS) == 4
+    """The shipped registry contains migrations v1 through v5."""
+    assert len(MIGRATIONS) == 5
     assert MIGRATIONS[0].version == 1
     assert MIGRATIONS[0].name == "baseline"
     assert MIGRATIONS[1].version == 2
@@ -96,8 +96,10 @@ def test_default_registry_contains_baseline():
     assert MIGRATIONS[2].name == "audit_log_integrity"
     assert MIGRATIONS[3].version == 4
     assert MIGRATIONS[3].name == "audit_chain_order"
+    assert MIGRATIONS[4].version == 5
+    assert MIGRATIONS[4].name == "notifications"
     assert validate_registry(MIGRATIONS) == MIGRATIONS
-    assert latest_version() == 4
+    assert latest_version() == 5
 
 
 def test_valid_registry_is_returned_sorted_by_version():
@@ -822,7 +824,7 @@ def test_default_empty_migrations_with_non_empty_ledger(tmp_path):
     and is rejected as a future migration rather than silently accepted."""
     connection = _ledger_db(tmp_path)
     try:
-        _insert_versions(connection, 1, 2, 3, 4, 5)  # Ledger has v5, registry only has v1-v4
+        _insert_versions(connection, 1, 2, 3, 4, 5, 6)  # Ledger has v6, registry only has v1-v5
         with pytest.raises(FutureMigrationError):
             validate_ledger(connection, MIGRATIONS)
     finally:

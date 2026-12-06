@@ -129,7 +129,7 @@ class TestAtomicPublicationVerification:
         assert report.tables == []
         assert report.ledger_present is False
         assert report.applied_version == 0
-        assert report.latest_version == 4
+        assert report.latest_version == 5
 
     def test_temp_pathname_removed_after_publication(self, tmp_path):
         """Temporary pathname is removed after successful publication."""
@@ -556,7 +556,7 @@ class TestMigrationFailurePreventsStartup:
         # Removing the fault leaves the database fully migratable.
         monkeypatch.setitem(runner.MIGRATION_UPS, 3, original_up_v3)
         result = runner.migrate(str(db_path), dry_run=False)
-        assert result["applied"] == 4
+        assert result["applied"] == 5
         assert inspect_path(db_path).state == DatabaseState.CURRENT
 
     def test_migration_failure_during_startup_fails_closed(self, tmp_path, monkeypatch):

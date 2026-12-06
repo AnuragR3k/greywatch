@@ -39,6 +39,7 @@ from .siem import (
 )
 from . import collector
 from . import suricata
+from . import notify
 from .migration_state import ensure_database_file_exists, inspect_path, DatabaseState
 from .migrations.runner import migrate, MigrationError, MigrationStateError, MigrationConflictError
 from .agents import (
@@ -858,11 +859,20 @@ async def lifespan(app: FastAPI):
     from .siem import _set_schema_managed_by_runner
     _set_schema_managed_by_runner()
 
+    # 9. Start the background notification outbox drainer. It delivers asynchronously
+    # so ingest never waits on a remote target. Disable with
+    # GREYWATCH_NOTIFY_WORKER=0.
+    try:
+        notify.start_worker()
+    except Exception:  # pragma: no cover - a worker failure must not block startup
+        logger.exception("failed to start notification outbox worker")
+
     logger.info("Database startup initialization complete")
 
     yield
 
-    # Shutdown: nothing to clean up
+    # Shutdown: stop the outbox worker cleanly.
+    notify.stop_worker()
 
 
 app = FastAPI(
@@ -1770,3 +1780,112 @@ def admin_get_audit_log(
         "count": len(entries),
         "entries": entries,
     }
+
+
+# =============================================================================
+# Notification Delivery Endpoints (Admin Only)
+# =============================================================================
+
+
+class NotificationWebhookInput(BaseModel):
+    url: str | None = Field(default=None, max_length=2048)
+    secret: str | None = Field(default=None, max_length=1024)
+
+
+class NotificationEmailInput(BaseModel):
+    to: list[str] | None = None
+    from_: str | None = Field(default=None, alias="from", max_length=320)
+
+
+class NotificationTargetCreate(BaseModel):
+    name: str = Field(..., min_length=1, max_length=128)
+    type: Literal["webhook", "email"]
+    enabled: bool = True
+    min_severity: Literal["low", "medium", "high"] = "low"
+    rule_ids: list[str] | None = None
+    webhook: NotificationWebhookInput | None = None
+    email: NotificationEmailInput | None = None
+    digest_seconds: int | None = Field(default=None, ge=0, le=86400)
+
+
+class NotificationTargetUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=128)
+    type: Literal["webhook", "email"] | None = None
+    enabled: bool | None = None
+    min_severity: Literal["low", "medium", "high"] | None = None
+    rule_ids: list[str] | None = None
+    webhook: NotificationWebhookInput | None = None
+    email: NotificationEmailInput | None = None
+    digest_seconds: int | None = Field(default=None, ge=0, le=86400)
+
+
+class NotificationTestRequest(BaseModel):
+    id: int
+
+
+@app.get("/api/v1/admin/notifications", tags=["admin", "notifications"])
+def admin_list_notifications():
+    """List configured notification targets (admin only).
+
+    Webhook secrets are never returned; only ``webhook.has_secret``.
+    """
+    targets = notify.list_targets()
+    return {"count": len(targets), "targets": targets}
+
+
+@app.post("/api/v1/admin/notifications", tags=["admin", "notifications"])
+def admin_create_notification(request: NotificationTargetCreate):
+    """Create a notification target (admin only)."""
+    try:
+        target = notify.create_target(request.model_dump(by_alias=True))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    return target
+
+
+@app.patch("/api/v1/admin/notifications/{notification_id}", tags=["admin", "notifications"])
+def admin_update_notification(notification_id: int, request: NotificationTargetUpdate):
+    """Update a notification target (admin only)."""
+    try:
+        target = notify.update_target(
+            notification_id,
+            request.model_dump(exclude_unset=True, by_alias=True),
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    if target is None:
+        raise HTTPException(status_code=404, detail="Notification target not found")
+    return target
+
+
+@app.delete("/api/v1/admin/notifications/{notification_id}", tags=["admin", "notifications"])
+def admin_delete_notification(notification_id: int):
+    """Delete a notification target and its queued deliveries (admin only)."""
+    if not notify.delete_target(notification_id):
+        raise HTTPException(status_code=404, detail="Notification target not found")
+    return {"id": notification_id, "deleted": True}
+
+
+@app.get(
+    "/api/v1/admin/notifications/{notification_id}/deliveries",
+    tags=["admin", "notifications"],
+)
+def admin_notification_deliveries(
+    notification_id: int,
+    limit: int = Query(default=50, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
+):
+    """Return the delivery log for a notification target (admin only)."""
+    if notify.get_target(notification_id) is None:
+        raise HTTPException(status_code=404, detail="Notification target not found")
+    return notify.list_deliveries(notification_id, limit=limit, offset=offset)
+
+
+@app.post("/api/v1/admin/notifications/test", tags=["admin", "notifications"])
+def admin_test_notification(request: NotificationTestRequest):
+    """Send a synthetic alert to one target synchronously (admin only)."""
+    try:
+        result = notify.send_test(request.id)
+    except KeyError:
+        raise HTTPException(status_code=404, detail="Notification target not found")
+    return {"sent": bool(result["sent"]), "delivery": result["delivery"]}

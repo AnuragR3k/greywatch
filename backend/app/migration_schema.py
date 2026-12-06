@@ -15,6 +15,8 @@ The expected schemas are cumulative:
   ``audit_log.chain_hash`` and ``idx_audit_log_chain``.
 * v4 (``audit_chain_order``) -- data-only rebuild; its schema is identical to
   v3.
+* v5 (``notifications``) -- adds ``notification_targets``,
+  ``notification_outbox`` and ``notification_deliveries`` with their indexes.
 
 A ledger entry alone is never treated as proof that the schema exists. The
 inspector compares the database against the schema expected at the *validated
@@ -92,7 +94,7 @@ AGENT_TABLES = ("agents", "api_keys", "audit_log")
 CURRENT_APP_TABLES = APP_TABLES + AGENT_TABLES
 
 #: Migration versions that have a registered expected schema descriptor.
-SCHEMA_VERSIONS = (1, 2, 3, 4)
+SCHEMA_VERSIONS = (1, 2, 3, 4, 5)
 
 LEDGER_TABLE = SCHEMA_MIGRATIONS_TABLE
 
@@ -597,6 +599,107 @@ def _build_expected_schema_v3() -> "OrderedDict[str, TableDescriptor]":
     return result
 
 
+def _build_expected_schema_v5() -> "OrderedDict[str, TableDescriptor]":
+    """Build the expected schema after migration v5 (notifications).
+
+    v5 is cumulative over v3/v4 and adds the notification target, outbox and
+    delivery-log tables with their supporting indexes.
+    """
+    base = _build_expected_schema_v3()
+
+    notification_targets = TableDescriptor(
+        name="notification_targets",
+        columns=(
+            _int("id", pk=1),
+            _txt("name"),
+            _txt("type"),
+            _int("enabled", default="1"),
+            _txt("min_severity", default="'low'"),
+            _txt("rule_ids", notnull=False),
+            _txt("webhook_url", notnull=False),
+            _txt("webhook_secret", notnull=False),
+            _txt("email_to", notnull=False),
+            _txt("email_from", notnull=False),
+            _int("digest_seconds", notnull=False),
+            _txt("created_at"),
+            _txt("updated_at"),
+        ),
+        indexes=(
+            _idx("idx_notification_targets_enabled", ("enabled",)),
+            _idx("idx_notification_targets_type", ("type",)),
+        ),
+        options=_opts(autoinc=True),
+    )
+
+    notification_outbox = TableDescriptor(
+        name="notification_outbox",
+        columns=(
+            _int("id", pk=1),
+            _int("alert_id", notnull=False),
+            _int("target_id"),
+            _txt("payload"),
+            _txt("next_attempt_at", notnull=False),
+            _txt("created_at"),
+            _txt("updated_at"),
+        ),
+        indexes=(
+            _idx(
+                "uq_notification_outbox_alert_target",
+                ("alert_id", "target_id"),
+                unique=True,
+            ),
+            _idx("idx_notification_outbox_next_attempt", ("next_attempt_at",)),
+        ),
+        foreign_keys=(
+            _fk("alert_id", "alerts", "id", on_delete="CASCADE"),
+            _fk(
+                "target_id",
+                "notification_targets",
+                "id",
+                on_delete="CASCADE",
+            ),
+        ),
+        options=_opts(autoinc=True),
+    )
+
+    notification_deliveries = TableDescriptor(
+        name="notification_deliveries",
+        columns=(
+            _int("id", pk=1),
+            _int("outbox_id"),
+            _int("target_id"),
+            _int("alert_id", notnull=False),
+            _txt("status", default="'pending'"),
+            _int("attempts", default="0"),
+            _int("response_code", notnull=False),
+            _txt("error", notnull=False),
+            _txt("created_at"),
+            _txt("updated_at"),
+        ),
+        indexes=(
+            _idx("idx_notification_deliveries_target", ("target_id",)),
+            _idx("idx_notification_deliveries_status", ("status",)),
+        ),
+        foreign_keys=(
+            _fk("outbox_id", "notification_outbox", "id", on_delete="CASCADE"),
+            _fk(
+                "target_id",
+                "notification_targets",
+                "id",
+                on_delete="CASCADE",
+            ),
+            _fk("alert_id", "alerts", "id", on_delete="CASCADE"),
+        ),
+        options=_opts(autoinc=True),
+    )
+
+    result = OrderedDict(base)
+    result["notification_targets"] = notification_targets
+    result["notification_outbox"] = notification_outbox
+    result["notification_deliveries"] = notification_deliveries
+    return result
+
+
 class ExpectedSchema:
     """Container for the expected schema of one migration version.
 
@@ -638,6 +741,7 @@ EXPECTED_SCHEMAS = MappingProxyType(
         3: ExpectedSchema(_build_expected_schema_v3()),
         # v4 is data-only (chain rebuild); it introduces no schema objects.
         4: ExpectedSchema(_build_expected_schema_v3()),
+        5: ExpectedSchema(_build_expected_schema_v5()),
     }
 )
 

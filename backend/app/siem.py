@@ -842,6 +842,20 @@ def _store_events_and_detect(
 
     new_alerts, new_incidents = evaluate_detections(events, inserted_events, connection)
 
+    # Queue outbound alert deliveries in the SAME transaction that created the
+    # alerts. This is a local INSERT (plus a small target lookup) only: a slow
+    # or unreachable webhook/SMTP target can never delay or lose this ingestion,
+    # because delivery happens asynchronously via the notification outbox. A
+    # database without the v5 notification tables (the legacy
+    # initialize_database() path) is a silent no-op, and a queueing failure is
+    # logged rather than allowed to abort the alert/event commit.
+    try:
+        from .notify import enqueue_for_alerts
+
+        enqueue_for_alerts(connection, new_alerts)
+    except Exception:  # pragma: no cover - defensive: ingest must not fail here
+        logger.exception("failed to enqueue alert notifications")
+
     return inserted_events, new_alerts, new_incidents
 
 

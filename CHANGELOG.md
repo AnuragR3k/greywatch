@@ -5,6 +5,36 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **Outbound alert delivery: webhook + email** (v0.2.1 headline feature):
+  - Durable **outbox** pattern: one `notification_outbox` row per (new alert,
+    matching target) is written in the *same transaction* that creates the
+    alert. A slow or unreachable target can never delay or lose an ingestion.
+  - A background drainer delivers asynchronously with bounded exponential
+    backoff, a configurable max attempt count, and a `failed` dead-letter state.
+    Delivery is at-least-once with a stable `idempotency_key`.
+  - **Webhook** transport (`httpx`, explicit timeouts) with an optional
+    `X-Greywatch-Signature: sha256=<hmac>` header when a secret is configured.
+  - **Email** transport (`smtplib`, `starttls`/`ssl`/`none`) with digest
+    batching so a brute-force burst produces one digest per window, not one
+    email per event. SMTP credentials are environment-only; unset SMTP is a
+    no-op.
+  - Per-severity and per-rule routing per target, plus enable/disable.
+  - Env-only single-host mode (`GREYWATCH_WEBHOOK_URL` /
+    `GREYWATCH_WEBHOOK_SECRET` / `GREYWATCH_SMTP_*` + `GREYWATCH_SMTP_TO`).
+- **Migration v5 (`notifications`)**: adds `notification_targets`,
+  `notification_outbox`, and `notification_deliveries` with their indexes,
+  applied by the existing transactional runner (backup preflight and
+  post-migration schema verification).
+- **Admin notification API** under `/api/v1/admin/notifications`: list, create,
+  update, delete, per-target delivery log, and a synchronous "send test".
+  Webhook secrets are never returned (only `has_secret`).
+- **Documentation**: new `docs/NOTIFICATIONS.md`; notification routes added to
+  `docs/ADMIN_API.md`; delivery env vars added to `backend/.env.example`.
+
 ## [0.2.0] - 2026-11-27
 
 ### Added

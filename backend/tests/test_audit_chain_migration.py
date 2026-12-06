@@ -198,12 +198,13 @@ def test_fresh_database_applies_v4(tmp_path):
 
     result = migrate(str(path))
 
-    assert result["applied"] == 4
+    assert result["applied"] == 5
     assert _ledger(path) == [
         (1, "baseline"),
         (2, "agents_and_api_keys"),
         (3, "audit_log_integrity"),
         (4, "audit_chain_order"),
+        (5, "notifications"),
     ]
     assert status(str(path)).state is DatabaseState.CURRENT
     assert _verify_path(path) == (True, [])
@@ -229,8 +230,8 @@ def test_v4_rebuilds_timestamp_backfill_in_insertion_order(tmp_path):
 
     result = migrate(str(path))
 
-    assert result["applied"] == 1
-    assert _ledger(path)[-1] == (4, "audit_chain_order")
+    assert result["applied"] == 2
+    assert _ledger(path)[-1] == (5, "notifications")
     assert _read_events(path) == before_events
     assert _verify_path(path) == (True, [])
 
@@ -266,7 +267,7 @@ def test_v4_accepts_legacy_clock_rollback_chain(tmp_path):
 
     result = migrate(str(path))
 
-    assert result["applied"] == 1
+    assert result["applied"] == 2
     assert _read_events(path) == before_events
     assert _verify_path(path) == (True, [])
 
@@ -305,7 +306,7 @@ def test_v4_handles_empty_audit_table(tmp_path):
 
     result = migrate(str(path))
 
-    assert result["applied"] == 1
+    assert result["applied"] == 2
     assert _read_chain(path) == []
     assert _verify_path(path) == (True, [])
 
