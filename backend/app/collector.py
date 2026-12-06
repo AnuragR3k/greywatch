@@ -62,7 +62,7 @@ DEFAULT_JOURNALCTL = "journalctl"
 DEFAULT_POLL_INTERVAL = 5.0
 DEFAULT_LOOKBACK_MINUTES = 1440.0  # 24h bootstrap / fallback window
 DEFAULT_MAX_RECORDS = 1000  # max events stored per collection cycle
-DEFAULT_IDENTIFIERS = "sshd,sudo"
+DEFAULT_IDENTIFIERS = "sshd,sudo,useradd,adduser"
 
 #: How far back the ``--since`` fallback reaches from the last ingested event.
 FALLBACK_REWIND_SECONDS = 60
@@ -80,7 +80,9 @@ class CollectorConfig:
     poll_interval: float = DEFAULT_POLL_INTERVAL
     lookback_minutes: float = DEFAULT_LOOKBACK_MINUTES
     max_records: int = DEFAULT_MAX_RECORDS
-    identifiers: list[str] = field(default_factory=lambda: ["sshd", "sudo"])
+    identifiers: list[str] = field(
+        default_factory=lambda: ["sshd", "sudo", "useradd", "adduser"]
+    )
     command: str = DEFAULT_JOURNALCTL
 
 
@@ -214,6 +216,15 @@ PAM_USER = re.compile(r"user=(?P<user>\S+)")
 # A generic "authentication failure" line that did not match pam_unix above.
 GENERIC_AUTH_FAILURE = re.compile(r"authentication failure", re.IGNORECASE)
 PAM_INCORRECT = re.compile(r"incorrect password|authentication failure", re.IGNORECASE)
+
+# Account creation: useradd/adduser log a new-UID line such as
+#   new user: name=evil, UID=1001, GID=1001, home=/home/evil, shell=/bin/bash
+# The account name (and UID when present) identifies the created user for the
+# NEW_USER_CREATED rule.
+USER_CREATED = re.compile(
+    r"new user:\s*name=(?P<user>[^,\s]+)(?:,\s*UID=(?P<uid>\d+))?",
+    re.IGNORECASE,
+)
 
 
 def _journal_timestamp(record: dict) -> str | None:
@@ -355,6 +366,21 @@ def parse_journal_record(record: dict) -> dict | None:
             "username": match.group("user"),
             "source_ip": None,
             "severity": "low",
+            "raw_message": raw_message,
+            "source": source,
+            "source_record_id": record.get("__CURSOR"),
+        }
+
+    # --- Local account creation (useradd / adduser / new-uid event) ---
+    created = USER_CREATED.search(text)
+    if created:
+        return {
+            "timestamp": timestamp,
+            "host": host,
+            "event_type": "user_created",
+            "username": created.group("user"),
+            "source_ip": None,
+            "severity": "medium",
             "raw_message": raw_message,
             "source": source,
             "source_record_id": record.get("__CURSOR"),
