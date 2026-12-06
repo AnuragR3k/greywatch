@@ -10,6 +10,15 @@ from pathlib import Path
 import re
 import sqlite3
 
+from . import rules
+from .rules import (
+    BRUTE_FORCE_THRESHOLD,
+    BRUTE_FORCE_WINDOW_MINUTES,
+    LOCAL_SOURCE,
+    SURICATA_ALERT_RULE,
+    SURICATA_ALERT_WINDOW_MINUTES,
+)
+
 
 DEFAULT_DB_PATH = Path(__file__).resolve().parents[2] / "data" / "greywatch.db"
 
@@ -44,8 +53,9 @@ def is_production_db_path(path: str | Path) -> bool:
     """
     return Path(path).resolve() == DEFAULT_DB_PATH.resolve()
 
-BRUTE_FORCE_THRESHOLD = 5
-BRUTE_FORCE_WINDOW_MINUTES = 5
+# The SSH brute-force threshold/window and the Suricata aggregation window live
+# in :mod:`backend.app.rules` as the single rule definition; they are imported
+# above and re-exported from this module for backwards compatibility.
 
 # Suricata alert aggregation window. Repeated detections of the same Suricata
 # rule identity + network 5-tuple within this window aggregate into a single
@@ -53,7 +63,6 @@ BRUTE_FORCE_WINDOW_MINUTES = 5
 # same key outside the window start a new alert so distinct incidents remain
 # distinguishable, while a steady stream of identical alerts cannot multiply
 # unboundedly.
-SURICATA_ALERT_WINDOW_MINUTES = 60
 
 # Rule id for Greywatch incidents raised by the SSH brute-force then success
 # correlation rule.
@@ -82,7 +91,7 @@ def get_correlation_window_minutes() -> int:
     return value if value > 0 else CORRELATION_WINDOW_MINUTES
 
 # Rule id used for Greywatch alerts raised from Suricata EVE "alert" events.
-SURICATA_ALERT_RULE = "SURICATA_ALERT"
+# Imported from :mod:`backend.app.rules` (single definition) and re-exported.
 
 # Traditional Linux syslog format:
 # Oct 12 19:41:23 fedora sshd[1234]: Failed password ...
@@ -634,6 +643,11 @@ def evaluate_detections(
     * ``SSH_BRUTE_FORCE`` -- repeated ``ssh_login_failed`` from one source.
     * ``SURICATA_ALERT`` -- Suricata EVE ``alert`` detections, de-duplicated by
       signature identity + network 5-tuple within the aggregation window.
+    * ``SUDO_ABUSE`` -- repeated sudo failures / sudo command bursts.
+    * ``NEW_USER_CREATED`` -- ``useradd``/``adduser`` (new local account).
+    * ``SSH_LOGIN_NEW_SOURCE`` -- successful SSH login from a first-seen source.
+    * ``PORT_SCAN`` -- one source hitting many destination ports (Suricata flow).
+    * ``PAM_AUTH_FAILURE_BURST`` -- repeated non-sudo PAM failures.
     * ``SSH_BRUTE_FORCE_THEN_SUCCESS`` -- repeated ``ssh_login_failed`` from one
       source followed by a subsequent ``ssh_login_success`` (correlation rule).
 
@@ -646,6 +660,13 @@ def evaluate_detections(
     # SURICATA_ALERT) in the shared alerts table. This runs only on
     # suricata_alert events, so SSH/journal/HTTP ingestion is unaffected.
     new_alerts.extend(_detect_suricata_alerts(inserted_events, connection))
+    # New Linux rules. Each is scoped to its own event types so none can fire
+    # on another rule's telemetry (see the per-rule guards).
+    new_alerts.extend(_detect_sudo_abuse(events, connection))
+    new_alerts.extend(_detect_new_user_created(events, connection))
+    new_alerts.extend(_detect_ssh_login_new_source(inserted_events, connection))
+    new_alerts.extend(_detect_port_scan(inserted_events, connection))
+    new_alerts.extend(_detect_pam_auth_failure_burst(events, connection))
     # Correlation rules run last over the just-stored events so a success that
     # completes a pattern can see failures stored earlier in the same batch.
     new_incidents = _correlate_ssh_brute_force_then_success(events, connection)
@@ -868,44 +889,17 @@ def _suricata_alert_description(event: dict, count: int) -> str:
     )
 
 
-#: Columns that identify one Suricata incident. ``signature``/``signature_id``
-#: are the rule identity; the rest are the network 5-tuple.
-SURICATA_INCIDENT_COLUMNS = (
-    "signature_id",
-    "signature",
-    "source_ip",
-    "dest_ip",
-    "src_port",
-    "dest_port",
-    "proto",
-)
-
-
 def _suricata_incident_conditions(record) -> tuple[list[str], list]:
     """Return the NULL-safe ``WHERE`` conditions + values for an incident key.
 
-    Works for both an ingestion event dict and a stored ``alerts`` row, so the
-    alert-matching query in :func:`_detect_suricata_alerts` and the evidence
-    query in :func:`get_alert_detail` are built from *one* definition and can
-    never silently diverge. SQLite's ``IS`` matches both ``NULL IS NULL`` and
-    ``value IS value``, so absent optional fields compare correctly.
-
-    ``category`` participates in the key **only** when the record carries no
-    rule identity at all (no ``signature`` and no ``signature_id``). Without
-    that discriminator, unrelated unknown-signature detections that happen to
-    share a network 5-tuple would collapse into a single alert whose stored
-    severity/category came from one event while its description came from
-    another. When a rule identity *is* present, ``category`` is not part of the
-    key, so signature-based aggregation is byte-for-byte unchanged.
+    Thin delegation to the ``SURICATA_ALERT`` rule's incident-key declaration in
+    :mod:`backend.app.rules`, so the alert-matching query in
+    :func:`_detect_suricata_alerts` and the evidence query share *one*
+    definition and can never silently diverge.
     """
-    values = [record[column] for column in SURICATA_INCIDENT_COLUMNS]
-    conditions = [f"{column} IS ?" for column in SURICATA_INCIDENT_COLUMNS]
-
-    if record["signature"] is None and record["signature_id"] is None:
-        conditions.append("category IS ?")
-        values.append(record["category"])
-
-    return conditions, values
+    rule = rules.get_rule(SURICATA_ALERT_RULE)
+    assert rule is not None
+    return rule.incident_conditions(record)
 
 
 def _detect_suricata_alerts(
@@ -1086,6 +1080,485 @@ def _detect_suricata_alerts(
             }
         )
         created[cursor.lastrowid] = new_alerts[-1]
+
+    return new_alerts
+
+
+# --------------------------------------------------------------------------- #
+# Rule-registry-backed detections (new Linux rules)
+#
+# Each detection below reads its threshold/window and incident key from the
+# shared rule registry and writes through the same open-alert aggregation
+# contract as the original two rules: one open alert per incident, an update is
+# silent, and only a newly-created alert is returned.
+# --------------------------------------------------------------------------- #
+
+
+def _find_open_rule_alert(
+    connection: sqlite3.Connection, rule: rules.Rule, record: dict
+) -> sqlite3.Row | None:
+    """Return the open alert matching ``rule``'s incident key, if any."""
+    conditions, values = rule.incident_conditions(record)
+    where = " AND ".join(["rule_id = ?", "status = 'open'", *conditions])
+    return connection.execute(
+        f"""
+        SELECT id, event_count, last_triggered_at
+        FROM alerts
+        WHERE {where}
+        ORDER BY id DESC
+        LIMIT 1
+        """,
+        (rule.id, *values),
+    ).fetchone()
+
+
+def _upsert_rule_alert(
+    connection: sqlite3.Connection,
+    rule: rules.Rule,
+    record: dict,
+    *,
+    description: str,
+    event_count: int,
+    triggered_at: str,
+    category: str | None = None,
+) -> dict | None:
+    """Create or refresh one open alert for a registry rule.
+
+    Returns the new alert dict only when a row was inserted; an aggregation
+    into an existing open alert updates it in place and returns ``None``
+    (documented behavior shared with ``SSH_BRUTE_FORCE``/``SURICATA_ALERT``).
+    """
+    existing = _find_open_rule_alert(connection, rule, record)
+    if existing is not None:
+        old_last = existing["last_triggered_at"]
+        new_last = (
+            triggered_at
+            if (old_last is None or triggered_at > old_last)
+            else old_last
+        )
+        connection.execute(
+            """
+            UPDATE alerts
+            SET description = ?, event_count = ?, last_triggered_at = ?
+            WHERE id = ?
+            """,
+            (description, event_count, new_last, existing["id"]),
+        )
+        return None
+
+    cursor = connection.execute(
+        """
+        INSERT INTO alerts (
+            created_at, rule_id, title, severity, source_ip, description,
+            event_count, status, last_triggered_at, category
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, 'open', ?, ?)
+        """,
+        (
+            triggered_at,
+            rule.id,
+            rule.title,
+            rule.severity,
+            record["source_ip"],
+            description,
+            event_count,
+            triggered_at,
+            category,
+        ),
+    )
+    return {
+        "id": cursor.lastrowid,
+        "created_at": triggered_at,
+        "rule_id": rule.id,
+        "title": rule.title,
+        "severity": rule.severity,
+        "source_ip": record["source_ip"],
+        "description": description,
+        "event_count": event_count,
+        "status": "open",
+        "last_triggered_at": triggered_at,
+        "category": category,
+    }
+
+
+def _detect_sudo_abuse(
+    events: list[dict], connection: sqlite3.Connection
+) -> list[dict]:
+    """Evaluate ``SUDO_ABUSE`` (T1548.003) over one ingested batch.
+
+    Fires when an account accumulates at least
+    :data:`rules.SUDO_FAILURE_THRESHOLD` failed sudo authentications, or at
+    least :data:`rules.SUDO_BURST_THRESHOLD` ``sudo_command`` events, within
+    :data:`rules.SUDO_WINDOW_MINUTES`. Only ``sudo_command`` and sudo-origin
+    ``pam_auth_failed`` events are counted, so SSH and non-sudo PAM events
+    cannot trigger it.
+    """
+    rule = rules.get_rule(rules.SUDO_ABUSE_RULE)
+    assert rule is not None
+    new_alerts: list[dict] = []
+
+    now = datetime.now(timezone.utc)
+    now_text = now.isoformat(timespec="seconds")
+    cutoff = (now - timedelta(minutes=rule.window_minutes)).isoformat(
+        timespec="seconds"
+    )
+
+    accounts = {
+        event.get("username")
+        for event in events
+        if event.get("username")
+        and (
+            event.get("event_type") == "sudo_command"
+            or (
+                event.get("event_type") == "pam_auth_failed"
+                and "sudo" in (event.get("raw_message") or "").lower()
+            )
+        )
+    }
+
+    for account in sorted(accounts):
+        row = connection.execute(
+            """
+            SELECT
+                COALESCE(SUM(CASE WHEN event_type = 'pam_auth_failed'
+                                  THEN 1 ELSE 0 END), 0) AS failures,
+                COALESCE(SUM(CASE WHEN event_type = 'sudo_command'
+                                  THEN 1 ELSE 0 END), 0) AS commands,
+                COUNT(*) AS total
+            FROM events
+            WHERE username = ?
+              AND timestamp >= ?
+              AND timestamp <= ?
+              AND (
+                    event_type = 'sudo_command'
+                    OR (event_type = 'pam_auth_failed'
+                        AND raw_message LIKE '%sudo%')
+                  )
+            """,
+            (account, cutoff, now_text),
+        ).fetchone()
+
+        failures = row["failures"]
+        commands = row["commands"]
+        total = row["total"]
+        burst = rule.burst_threshold or 0
+        if failures < rule.threshold and commands < burst:
+            continue
+
+        if failures >= rule.threshold:
+            signal = f"{failures} failed sudo authentication attempt(s)"
+        else:
+            signal = f"{commands} sudo command(s)"
+
+        description = (
+            f"Observed {signal} for account '{account}' within "
+            f"{rule.window_minutes} minutes ({total} matching sudo event(s)). "
+            "Investigate for privilege-escalation attempts."
+        )
+        alert = _upsert_rule_alert(
+            connection,
+            rule,
+            {"source_ip": LOCAL_SOURCE, "category": account},
+            description=description,
+            event_count=total,
+            triggered_at=now_text,
+            category=account,
+        )
+        if alert is not None:
+            new_alerts.append(alert)
+
+    return new_alerts
+
+
+def _detect_new_user_created(
+    events: list[dict], connection: sqlite3.Connection
+) -> list[dict]:
+    """Evaluate ``NEW_USER_CREATED`` (T1136.001).
+
+    A ``user_created`` event (emitted by the journal collector for
+    ``useradd``/``adduser``) creates one open alert per account. Repeated events
+    for the same account within :data:`rules.NEW_USER_WINDOW_MINUTES` aggregate
+    rather than duplicate.
+    """
+    rule = rules.get_rule(rules.NEW_USER_CREATED_RULE)
+    assert rule is not None
+    new_alerts: list[dict] = []
+
+    now = datetime.now(timezone.utc)
+    now_text = now.isoformat(timespec="seconds")
+    cutoff = (now - timedelta(minutes=rule.window_minutes)).isoformat(
+        timespec="seconds"
+    )
+
+    accounts = {
+        event.get("username")
+        for event in events
+        if event.get("event_type") == "user_created" and event.get("username")
+    }
+
+    for account in sorted(accounts):
+        count = connection.execute(
+            """
+            SELECT COUNT(*) AS total
+            FROM events
+            WHERE username = ?
+              AND event_type = 'user_created'
+              AND timestamp >= ?
+              AND timestamp <= ?
+            """,
+            (account, cutoff, now_text),
+        ).fetchone()["total"]
+
+        if count < rule.threshold:
+            continue
+
+        description = (
+            f"New local user account '{account}' was created "
+            f"({count} creation event(s) within {rule.window_minutes} minutes). "
+            "Verify the change was authorised."
+        )
+        alert = _upsert_rule_alert(
+            connection,
+            rule,
+            {"source_ip": LOCAL_SOURCE, "category": account},
+            description=description,
+            event_count=count,
+            triggered_at=now_text,
+            category=account,
+        )
+        if alert is not None:
+            new_alerts.append(alert)
+
+    return new_alerts
+
+
+def _detect_ssh_login_new_source(
+    inserted_events: list[dict], connection: sqlite3.Connection
+) -> list[dict]:
+    """Evaluate ``SSH_LOGIN_NEW_SOURCE`` (T1078 / T1021.004).
+
+    A successful SSH login from a source IP that has no earlier successful
+    login raises one open alert. Cold start is suppressed: the very first
+    successful login on record establishes the baseline instead of alerting, so
+    a fresh install never fires on its own first session. Uses inserted event
+    ``id`` ordering, so multiple logins from a new IP in one batch de-duplicate.
+    """
+    rule = rules.get_rule(rules.SSH_LOGIN_NEW_SOURCE_RULE)
+    assert rule is not None
+    new_alerts: list[dict] = []
+
+    for event in inserted_events:
+        if event.get("event_type") != "ssh_login_success":
+            continue
+        source_ip = event.get("source_ip")
+        event_id = event.get("id")
+        if not source_ip or event_id is None:
+            continue
+
+        prior_from_ip = connection.execute(
+            """
+            SELECT COUNT(*) AS total
+            FROM events
+            WHERE event_type = 'ssh_login_success'
+              AND source_ip = ?
+              AND id < ?
+            """,
+            (source_ip, event_id),
+        ).fetchone()["total"]
+        if prior_from_ip:
+            continue
+
+        # Cold-start suppression: require an established baseline of at least
+        # one prior successful login (from any source) before flagging a new
+        # source. The first-ever login becomes that baseline.
+        baseline = connection.execute(
+            """
+            SELECT COUNT(*) AS total
+            FROM events
+            WHERE event_type = 'ssh_login_success' AND id < ?
+            """,
+            (event_id,),
+        ).fetchone()["total"]
+        if baseline == 0:
+            continue
+
+        event_ts = event.get("timestamp") or datetime.now(timezone.utc).isoformat(
+            timespec="seconds"
+        )
+        try:
+            end_dt = datetime.fromisoformat(
+                str(event_ts).replace("Z", "+00:00")
+            )
+            if end_dt.tzinfo is None:
+                end_dt = end_dt.astimezone(timezone.utc)
+            start_text = (
+                end_dt - timedelta(minutes=rule.window_minutes)
+            ).astimezone(timezone.utc).isoformat(timespec="seconds")
+            end_text = end_dt.astimezone(timezone.utc).isoformat(timespec="seconds")
+        except (TypeError, ValueError):
+            start_text = end_text = event_ts
+
+        count = connection.execute(
+            """
+            SELECT COUNT(*) AS total
+            FROM events
+            WHERE event_type = 'ssh_login_success'
+              AND source_ip = ?
+              AND timestamp >= ?
+              AND timestamp <= ?
+            """,
+            (source_ip, start_text, end_text),
+        ).fetchone()["total"]
+
+        description = (
+            f"Successful SSH login from previously unseen source {source_ip} "
+            f"({baseline} earlier successful login(s) from other sources on "
+            f"record). Verify the account and source are expected."
+        )
+        alert = _upsert_rule_alert(
+            connection,
+            rule,
+            {"source_ip": source_ip},
+            description=description,
+            event_count=count,
+            triggered_at=end_text,
+            category=None,
+        )
+        if alert is not None:
+            new_alerts.append(alert)
+
+    return new_alerts
+
+
+def _detect_port_scan(
+    inserted_events: list[dict], connection: sqlite3.Connection
+) -> list[dict]:
+    """Evaluate ``PORT_SCAN`` (T1046) over Suricata ``flow`` events.
+
+    A source that touches at least :data:`rules.PORT_SCAN_THRESHOLD` distinct
+    destination ports within :data:`rules.PORT_SCAN_WINDOW_MINUTES` raises one
+    open alert. Only ``suricata_flow`` events contribute, so IDS alert events
+    and local Linux events are unaffected.
+    """
+    rule = rules.get_rule(rules.PORT_SCAN_RULE)
+    assert rule is not None
+    new_alerts: list[dict] = []
+
+    now = datetime.now(timezone.utc)
+    now_text = now.isoformat(timespec="seconds")
+    cutoff = (now - timedelta(minutes=rule.window_minutes)).isoformat(
+        timespec="seconds"
+    )
+
+    source_ips = {
+        event.get("source_ip")
+        for event in inserted_events
+        if event.get("event_type") == "suricata_flow"
+        and event.get("source_ip")
+        and event.get("dest_port") is not None
+    }
+
+    for source_ip in sorted(source_ips):
+        row = connection.execute(
+            """
+            SELECT
+                COUNT(DISTINCT dest_port) AS ports,
+                COUNT(*) AS total
+            FROM events
+            WHERE event_type = 'suricata_flow'
+              AND source_ip = ?
+              AND dest_port IS NOT NULL
+              AND timestamp >= ?
+              AND timestamp <= ?
+            """,
+            (source_ip, cutoff, now_text),
+        ).fetchone()
+
+        ports = row["ports"]
+        total = row["total"]
+        if ports < rule.threshold:
+            continue
+
+        description = (
+            f"Source {source_ip} contacted {ports} distinct destination "
+            f"ports within {rule.window_minutes} minutes "
+            f"({total} flow record(s)). Possible port scan."
+        )
+        alert = _upsert_rule_alert(
+            connection,
+            rule,
+            {"source_ip": source_ip},
+            description=description,
+            event_count=total,
+            triggered_at=now_text,
+            category=None,
+        )
+        if alert is not None:
+            new_alerts.append(alert)
+
+    return new_alerts
+
+
+def _detect_pam_auth_failure_burst(
+    events: list[dict], connection: sqlite3.Connection
+) -> list[dict]:
+    """Evaluate ``PAM_AUTH_FAILURE_BURST`` (T1110) for non-sudo PAM failures.
+
+    Fires when an account accumulates at least
+    :data:`rules.PAM_BURST_THRESHOLD` ``pam_auth_failed`` events that did not
+    originate from sudo within :data:`rules.PAM_BURST_WINDOW_MINUTES`. Sudo
+    failures belong to ``SUDO_ABUSE``, keeping the two rules disjoint.
+    """
+    rule = rules.get_rule(rules.PAM_AUTH_FAILURE_BURST_RULE)
+    assert rule is not None
+    new_alerts: list[dict] = []
+
+    now = datetime.now(timezone.utc)
+    now_text = now.isoformat(timespec="seconds")
+    cutoff = (now - timedelta(minutes=rule.window_minutes)).isoformat(
+        timespec="seconds"
+    )
+
+    accounts = {
+        event.get("username")
+        for event in events
+        if event.get("event_type") == "pam_auth_failed"
+        and event.get("username")
+        and "sudo" not in (event.get("raw_message") or "").lower()
+    }
+
+    for account in sorted(accounts):
+        count = connection.execute(
+            """
+            SELECT COUNT(*) AS total
+            FROM events
+            WHERE username = ?
+              AND event_type = 'pam_auth_failed'
+              AND raw_message NOT LIKE '%sudo%'
+              AND timestamp >= ?
+              AND timestamp <= ?
+            """,
+            (account, cutoff, now_text),
+        ).fetchone()["total"]
+
+        if count < rule.threshold:
+            continue
+
+        description = (
+            f"Observed {count} non-sudo PAM authentication failures for "
+            f"account '{account}' within {rule.window_minutes} minutes. "
+            "Investigate for password guessing."
+        )
+        alert = _upsert_rule_alert(
+            connection,
+            rule,
+            {"source_ip": LOCAL_SOURCE, "category": account},
+            description=description,
+            event_count=count,
+            triggered_at=now_text,
+            category=account,
+        )
+        if alert is not None:
+            new_alerts.append(alert)
 
     return new_alerts
 
@@ -1733,15 +2206,20 @@ def get_alert_detail(alert_id: int) -> dict | None:
     with the alert's event_count as new events arrive. Alerts migrated from
     an older schema fall back to created_at.
 
-    Evidence querying is rule-specific:
+    Evidence querying is driven by the rule registry
+    (:mod:`backend.app.rules`): each rule declares its own ``evidence`` query,
+    so this function no longer branches on ``rule_id``. Registered rules:
+
     * ``SSH_BRUTE_FORCE`` — ``ssh_login_failed`` events from the alert's
       ``source_ip`` within ``[last_triggered_at - 5m, last_triggered_at]``.
     * ``SURICATA_ALERT`` — ``suricata_alert`` events matching the alert's
       signature identity and network 5-tuple within
-      ``[created_at, last_triggered_at]``. Their ``raw_message`` preserves the
-      original EVE record (incl. the original numeric ``alert.severity``).
+      ``[created_at, last_triggered_at]``.
+    * New Linux rules (``SUDO_ABUSE``, ``NEW_USER_CREATED``,
+      ``SSH_LOGIN_NEW_SOURCE``, ``PORT_SCAN``, ``PAM_AUTH_FAILURE_BURST``) —
+      each rule's own evidence window.
     * Any other/unknown rule id yields an empty evidence set rather than a
-      wrong one, so new rules fail safe.
+      wrong one, so future rules fail safe.
     """
 
     with _connection() as connection:
@@ -1754,67 +2232,24 @@ def get_alert_detail(alert_id: int) -> dict | None:
             return None
 
         alert = dict(row)
-        rule_id = alert.get("rule_id")
+        rule = rules.get_rule(alert.get("rule_id"))
 
-        if rule_id == "SSH_BRUTE_FORCE":
-            window_end = datetime.fromisoformat(
-                alert.get("last_triggered_at") or alert["created_at"]
-            )
-            start = (
-                window_end - timedelta(minutes=BRUTE_FORCE_WINDOW_MINUTES)
-            ).astimezone(timezone.utc).isoformat(timespec="seconds")
-            end = window_end.astimezone(timezone.utc).isoformat(
-                timespec="seconds"
-            )
-
-            rows = connection.execute(
-                """
-                SELECT *
-                FROM events
-                WHERE source_ip = ?
-                  AND event_type = 'ssh_login_failed'
-                  AND timestamp >= ?
-                  AND timestamp <= ?
-                ORDER BY timestamp ASC
-                """,
-                (alert["source_ip"], start, end),
-            ).fetchall()
-
-        elif rule_id == SURICATA_ALERT_RULE:
-            # Evidence = the Suricata alert events aggregated into this alert,
-            # covering its full lifetime [created_at, last_triggered_at]. The
-            # incident key is built by the SAME helper used when matching an
-            # existing alert at ingestion time, so evidence can never be scoped
-            # differently from the alert it belongs to.
-            window_end = datetime.fromisoformat(
-                alert.get("last_triggered_at") or alert["created_at"]
-            )
-            start = datetime.fromisoformat(
-                alert.get("created_at") or alert.get("last_triggered_at")
-            ).astimezone(timezone.utc).isoformat(timespec="seconds")
-            end = window_end.astimezone(timezone.utc).isoformat(
-                timespec="seconds"
-            )
-
-            key_conditions, key_values = _suricata_incident_conditions(alert)
-            where = " AND ".join(
-                [
-                    "event_type = 'suricata_alert'",
-                    *key_conditions,
-                    "timestamp >= ?",
-                    "timestamp <= ?",
-                ]
-            )
+        if rule is not None:
+            # One definition produces the conditions, parameters and window the
+            # analyst sees — and (via _protected_event_ids) what retention must
+            # keep. Exact SQL/ordering is preserved for the original rules.
+            spec = rule.evidence(alert)
+            start = spec.window_start
+            end = spec.window_end
             rows = connection.execute(
                 f"""
                 SELECT *
                 FROM events
-                WHERE {where}
+                WHERE {spec.where}
                 ORDER BY timestamp ASC
                 """,
-                (*key_values, start, end),
+                spec.params,
             ).fetchall()
-
         else:
             # Unknown / future rule: fail safe — no rule-specific evidence
             # query is attempted rather than returning wrong evidence.
@@ -2028,21 +2463,14 @@ def _protected_event_ids(connection: sqlite3.Connection) -> set[int]:
        resolved incident still links its related events, and ``get_incident``
        retrieves them, so the FK link must be preserved.
 
-    2. **It falls within the evidence window of an open alert** — the
-       evidence query in :func:`get_alert_detail` is recreated per
-       ``rule_id`` so that the protected set can never drift from what an
-       analyst would actually see:
-
-       * ``SSH_BRUTE_FORCE`` — ``ssh_login_failed`` events from the alert's
-         ``source_ip`` within ``[last_triggered_at - 5 m, last_triggered_at]``
-         (falls back to ``created_at`` when ``last_triggered_at`` is NULL).
-       * ``SURICATA_ALERT`` — ``suricata_alert`` events matching the alert's
-         NULL-safe incident key (signature identity + network 5-tuple)
-         within ``[created_at, last_triggered_at]``.
-       * Any other / unknown rule id — all events within
-         ``[created_at, last_triggered_at]`` (fail-safe: we cannot know the
-         rule-specific evidence criteria, so the entire lifetime window is
-         protected).
+    2. **It falls within the evidence window of an open alert** — the same
+       registry ``evidence`` query used by :func:`get_alert_detail` is executed
+       here, so the protected set can never drift from what an analyst would
+       actually see. Each registered rule (``SSH_BRUTE_FORCE``,
+       ``SURICATA_ALERT``, and the new Linux rules) declares its own window and
+       conditions; any other / unknown rule id protects all events within
+       ``[created_at, last_triggered_at]`` (fail-safe: we cannot know its
+       evidence criteria).
     """
     protected: set[int] = set()
 
@@ -2059,51 +2487,29 @@ def _protected_event_ids(connection: sqlite3.Connection) -> set[int]:
     ).fetchall()
 
     for alert in open_alerts:
-        rule_id = alert["rule_id"]
         created_at = alert["created_at"]
         # last_triggered_at is back-filled from created_at by the migration,
         # but guard defensively for any row where it is NULL.
         last_triggered = alert["last_triggered_at"] or created_at
-        window_end = last_triggered
+        rule = rules.get_rule(alert["rule_id"])
 
-        if rule_id == "SSH_BRUTE_FORCE":
-            window_start = _offset_iso(window_end, -BRUTE_FORCE_WINDOW_MINUTES)
+        if rule is not None:
+            # Same evidence specification the analyst sees, projected to ids.
+            spec = rule.evidence(alert)
             ids = connection.execute(
-                """
-                SELECT id FROM events
-                WHERE source_ip = ?
-                  AND event_type = 'ssh_login_failed'
-                  AND timestamp >= ?
-                  AND timestamp <= ?
-                """,
-                (alert["source_ip"], window_start, window_end),
-            ).fetchall()
-        elif rule_id == SURICATA_ALERT_RULE:
-            window_start = created_at
-            key_conditions, key_values = _suricata_incident_conditions(alert)
-            where = " AND ".join(
-                [
-                    "event_type = 'suricata_alert'",
-                    *key_conditions,
-                    "timestamp >= ?",
-                    "timestamp <= ?",
-                ]
-            )
-            ids = connection.execute(
-                f"SELECT id FROM events WHERE {where}",
-                (*key_values, window_start, window_end),
+                f"SELECT id FROM events WHERE {spec.where}",
+                spec.params,
             ).fetchall()
         else:
             # Unknown / future rule: protect the entire lifetime window
             # (fail-safe — we cannot replicate the evidence query).
-            window_start = created_at
             ids = connection.execute(
                 """
                 SELECT id FROM events
                 WHERE timestamp >= ?
                   AND timestamp <= ?
                 """,
-                (window_start, window_end),
+                (created_at, last_triggered),
             ).fetchall()
 
         for row in ids:

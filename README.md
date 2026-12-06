@@ -105,12 +105,23 @@ Both collectors are off by default.
 
 ## Detection rules
 
-| Rule | Triggers on |
-|---|---|
-| `SSH_BRUTE_FORCE` | Repeated failed SSH logins from one source |
-| `SURICATA_ALERT` | Any Suricata alert; repeats of the same signature and 5-tuple within 60 minutes are grouped into one alert |
+| Rule | MITRE ATT&CK | Triggers on |
+|---|---|---|
+| `SSH_BRUTE_FORCE` | T1110 | Repeated failed SSH logins from one source (5 within 5 minutes) |
+| `SURICATA_ALERT` | T1046 | Any Suricata alert; repeats of the same signature and 5-tuple within 60 minutes are grouped into one alert |
+| `SUDO_ABUSE` | T1548.003 | Repeated sudo authentication failures (3 within 5 minutes) or a sudo command burst (10 within 5 minutes) for one account |
+| `NEW_USER_CREATED` | T1136.001 | `useradd`/`adduser` creates a local account (new-uid event) |
+| `SSH_LOGIN_NEW_SOURCE` | T1078 / T1021.004 | A successful SSH login from a previously unseen source IP (after a baseline login exists) |
+| `PORT_SCAN` | T1046 | One source contacts 15+ distinct destination ports within 5 minutes (Suricata flow records) |
+| `PAM_AUTH_FAILURE_BURST` | T1110 | 5+ non-sudo PAM authentication failures for one account within 5 minutes |
 
-More rules are planned (see below). Rule definitions live in `rules/`.
+The `SSH_BRUTE_FORCE_THEN_SUCCESS` correlation rule (T1110 / T1078) raises an
+*incident* when a brute-force burst is followed by a successful login from the
+same source.
+
+Rule definitions live in `rules/` (reference table) and are implemented by the
+registry in `backend/app/rules.py`, which drives detection, alert evidence, and
+retention protection from one definition per rule.
 
 ## Tests
 
@@ -123,14 +134,14 @@ CI runs the same checks on every push. The tests use synthetic Suricata records.
 
 ## Known limitations
 
-- Only one hand-written detection rule so far.
+- Detection rules are hand-written Python (no rule DSL); adding one no longer requires a new branch in the alert-detail path.
 - Single-writer SQLite; one host; WAL mode with `busy_timeout=5000`.
-- Only Suricata `alert` records create alerts; DNS/HTTP/TLS/flow are stored as context.
+- Suricata `alert` records raise `SURICATA_ALERT` and `flow` records can raise `PORT_SCAN`; DNS/HTTP/TLS are stored as context only.
 - Tested on Fedora so far.
 
 ## Roadmap
 
-- [ ] More Linux detection rules (sudo abuse, new user created, port scans) mapped to MITRE ATT&CK.
+- [x] More Linux detection rules (sudo abuse, new user created, port scans) mapped to MITRE ATT&CK.
 - [ ] End-to-end test against live Suricata traffic.
 - [ ] Docker Compose setup.
 - [ ] GeoIP / IP reputation on source addresses.
