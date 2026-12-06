@@ -650,3 +650,11 @@ build 0, contrast pass.
 - Verification: login renders + validates + continues to dashboard; account menu works; profile page renders with all four panels; sign out → #/login; all 9 dashboard routes render, no JS errors; lint 0, build 0, contrast pass.
 - Committed `57546e1` and pushed to `origin/main`.
 - Remaining: no real backend auth (UI-only, local state).
+
+## 2026-12-06 — Agent — Playwright spec for login + profile
+- Task: after the login/profile UI, the user asked my preference; chose (and they approved) adding the Playwright spec rather than wiring token auth.
+- Added `frontend/tests/e2e/auth.spec.js` (4 tests): empty-login rejection + continue to dashboard; account menu → profile page (Identity/Profile/Password/Session) → sign out; password mismatch validation; no uncaught page exceptions.
+- Runner: `bun x playwright test` (no Node on PATH; bun runs the Playwright CLI; the webServer reuses the running dev server).
+- Verification: auth spec 4/4 pass. Full suite with an isolated backend on :8000 → 11 passed, 1 failed (pre-existing `dashboard.spec.js:37` case-sensitive 'Overview' vs 'Operational overview').
+- Committed `5dc715f` and pushed to `origin/main`.
+- Note: started/stopped a backend on :8000 for the full-suite run (isolated DB `/tmp/gw-e2e.db`); left stopped.

@@ -1,5 +1,24 @@
 # Greywatch — Session Project State
 
+## 2026-12-06 — Playwright spec for login + profile
+
+**Status:** Applied, committed (`5dc715f`), pushed to `origin/main`.
+
+- `frontend/tests/e2e/auth.spec.js` — four tests over the frontend-only auth UI:
+  1. empty login is rejected (`Enter your email and password.`) and a filled
+     login continues to `#/dashboard`;
+  2. the account menu opens (Profile / Settings / Sign out), Profile navigates
+     to `#/dashboard/profile` and the four panels render, Sign out → `#/login`;
+  3. the password form flags a new/confirm mismatch;
+  4. no uncaught page exceptions across login and profile.
+- Runner: `bun x playwright test` (Node is not on PATH; bun executes the
+  Playwright CLI). The config's `webServer` reuses the running dev server.
+- Full suite (reused frontend + isolated backend
+  `GREYWATCH_DB=/tmp/gw-e2e.db python3 -m uvicorn backend.app.main:app --port 8000`):
+  **11 passed, 1 failed** — the failure is the pre-existing
+  `tests/e2e/dashboard.spec.js:37` case-sensitive `toContainText('Overview')`
+  against the h1 `Operational overview` (unchanged, unrelated).
+
 ## 2026-12-06 — Login page + operator profile section (frontend UI)
 
 **Status:** Applied, committed (`57546e1`), pushed to `origin/main`.
