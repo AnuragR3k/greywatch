@@ -87,7 +87,7 @@ def _stub_backends(monkeypatch):
     monkeypatch.setattr(main.suricata, "collect_once", lambda config: CollectResult())
     monkeypatch.setattr(main, "close_alert", lambda alert_id: True)
     # read backends
-    monkeypatch.setattr(main, "list_events", lambda limit=100: [{"x": 1}])
+    monkeypatch.setattr(main, "list_events", lambda limit=100, offset=0: [{"x": 1}])
     monkeypatch.setattr(
         main, "list_alerts", lambda status="open", limit=100, offset=0, source_ip=None: [{"x": 1}]
     )

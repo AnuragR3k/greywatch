@@ -1132,7 +1132,10 @@ _HEALTH_WINDOW_SECONDS = 60.0
 
 
 @app.get("/health", tags=["meta"])
-def health(request: Request):
+def health(
+    request: Request,
+    schema_check: bool = Query(default=False),
+):
     # Simple in-memory rate limit: 60 requests per minute per client IP.
     client_ip = request.client.host if request.client else "unknown"
     now = time.time()
@@ -1172,7 +1175,7 @@ def health(request: Request):
     # Get migration status from app state
     migration_applied = getattr(request.app.state, "migration_applied", 0)
 
-    return {
+    body = {
         "status": "ok" if schema_ready else "degraded",
         "service": "greywatch-api",
         "version": "0.2.0",
@@ -1180,6 +1183,39 @@ def health(request: Request):
         "migration_applied": migration_applied,
         "database_state": database_state,
     }
+
+    # API-004: opt-in, read-only schema inspection. This is deliberately off by
+    # default so the routine boot probe stays cheap; when requested it uses the
+    # read-only ``inspect_path`` (which never writes to the database or its
+    # directory) and never raises -- a failed check degrades the report only.
+    if schema_check:
+        body["schema"] = _schema_health_report(db_path)
+
+    return body
+
+
+def _schema_health_report(db_path) -> dict:
+    """Return a read-only schema/summary report for the ``/health`` check.
+
+    Uses :func:`backend.app.migration_state.inspect_path`, which opens the
+    database ``mode=ro`` (copying WAL companions to a temp directory when
+    needed) so the original database and its directory are never modified.
+    Any failure is reported as ``state="unreadable"`` rather than raised, so
+    the health endpoint never returns a 500 for a schema-check request.
+    """
+    try:
+        from .migration_state import inspect_path
+
+        report = inspect_path(db_path)
+        return {
+            "state": report.state.value if report.state is not None else None,
+            "applied_version": report.applied_version,
+            "latest_version": report.latest_version,
+            "ledger_present": report.ledger_present,
+            "detail": report.detail,
+        }
+    except Exception as exc:  # noqa: BLE001 - health must never raise
+        return {"state": "unreadable", "detail": f"{type(exc).__name__}: {exc}"}
 
 
 @app.post("/api/v1/events/ingest", tags=["ingestion"])
@@ -1212,8 +1248,15 @@ def ingest(request: IngestRequest, http_request: Request):
 @app.get("/api/v1/events", tags=["events"])
 def get_events(
     limit: int = Query(default=100, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
 ):
-    events = list_events(limit)
+    """List stored events, newest first, with server-side pagination.
+
+    ``count`` is the number of events on this page; ``offset`` skips the first
+    ``offset`` matching rows. The response shape (``count``/``events``) is
+    unchanged, and ``offset=0`` (the default) preserves the original behavior.
+    """
+    events = list_events(limit, offset)
     return {"count": len(events), "events": events}
 
 
