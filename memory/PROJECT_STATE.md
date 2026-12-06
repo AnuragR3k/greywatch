@@ -1,5 +1,41 @@
 # Greywatch — Session Project State
 
+## 2026-12-06 — Backend v0.2.1 workstreams implemented + merged into `main`
+
+**Status:** Applied and merged (5 feature branches), full backend suite
+**1112 passed, 254 warnings**. Not pushed. Frontend workstreams deliberately
+untouched (a separate frontend agent handles WS3/WS6/WS4-frontend/WS7-frontend).
+
+Five parallel agents, each in an isolated git worktree/branch, merged into
+`main` with **no textual conflicts**:
+
+| Branch | Commit | What landed |
+|--------|--------|-------------|
+| `chore/release-hygiene` | `d434bc5` | BAK-006 + AUTH-001 regression tests (fail-without-fix proven), `docs/BACKUP_RESTORE_DRILL.md` (drill PASSED on a DB copy). Deps were already pinned — plan premise stale. |
+| `feat/operator-session` | `78afa06` | `GET /api/v1/me` → `{method: loopback|token, authenticated, operator{name,email}}`; Caddy basic-auth caveat documented. |
+| `feat/backend-followups` | `69c0339` | `GET /events?offset=`, `GET /health?schema_check=1` (read-only), DB-002 busy-timeout constants. API-001/MIG-003/RL-001 deferred with reasons (`docs/FOLLOWUPS.md`). |
+| `feat/rule-registry` | `59f566e` | `backend/app/rules.py` registry; `get_alert_detail()`/`_protected_event_ids` driven by rule evidence (SSH/Suricata SQL unchanged). New rules: `SUDO_ABUSE` (T1548.003), `NEW_USER_CREATED` (T1136.001), `SSH_LOGIN_NEW_SOURCE` (T1078/T1021.004), `PORT_SCAN` (T1046), `PAM_AUTH_FAILURE_BURST` (T1110). |
+| `feat/notify` | `a85f379` | `backend/app/notify.py` webhook + SMTP delivery, durable outbox, retry→dead-letter, HMAC, digest; migration v5 (`notification_targets/outbox/deliveries`) registered in registry/schema/runner; `/api/v1/admin/notifications*` routes; `docs/NOTIFICATIONS.md`. |
+
+**Combined verification (actual):**
+- `python3 -m pytest backend/tests -q` → **1112 passed, 254 warnings** (baseline
+  1027 + 10 operator + 20 hygiene + 9 followups + 34 rules + 12 notify).
+  Run once after clearing stale `__pycache__` so paths report the real repo.
+- Fresh-DB smoke test with a token: `/health` 200 (`schema_ready`),
+  `/health?schema_check=1` → `state=current, applied=5, latest=5`,
+  `/api/v1/me` → `method=token`, `/api/v1/events?offset=0` 200,
+  notifications create + list 200, migration v5 applied.
+- No conflict markers; no `*.db`/secrets committed; real `data/greywatch.db`
+  untouched.
+
+**Merge note:** three branches touched `siem.py` (followups: connection/retention;
+rules: detection/evidence; notify: alert-creation enqueue) and three touched
+`main.py`; git `ort` merged them cleanly. Cleanup: the 5 worktrees under
+`/tmp/opencode/` were removed after merge; branches are kept.
+
+**Remaining:** frontend WS3/WS6 + real-session UI + e2e fix (separate agent);
+then push/PR when the user decides.
+
 ## 2026-12-06 — Next-milestone plan written (`plan.md`)
 
 **Status:** Applied. New file `plan.md` at the repo root; no code changed.

@@ -686,3 +686,45 @@ no code.
 **Committed:** not yet.
 
 **Remaining work:** review §7 decisions before any implementation begins.
+
+## 2026-12-06 — Agent — Backend v0.2.1: 5 parallel workstreams merged
+
+**Agent role:** OpenCode (DeepSeek V4.1 Flash) + 5 general subagents
+
+**Task:** "Start working on backend"; the user assigned frontend to another
+agent. Implement the backend half of `plan.md` (v0.2.1).
+
+**Isolation:** created 5 git worktrees/branches from `2487b40`; one subagent per
+workstream, each constrained to its worktree and to backend-only. Merged all 5
+into `main` (no textual conflicts).
+
+**Results (per branch / commit):**
+- `chore/release-hygiene` `d434bc5` — BAK-006 + AUTH-001 tests; backup/restore
+  drill PASSED on a DB copy; `docs/BACKUP_RESTORE_DRILL.md`. Deps already
+  pinned.
+- `feat/operator-session` `78afa06` — `GET /api/v1/me` (loopback|token,
+  honest Caddy caveat).
+- `feat/backend-followups` `69c0339` — `/events?offset=`,
+  `/health?schema_check=1`, DB-002 timeout constants; API-001/MIG-003/RL-001
+  deferred with reasons.
+- `feat/rule-registry` `59f566e` — rule registry + 5 ATT&CK-mapped rules;
+  SSH/Suricata evidence SQL unchanged.
+- `feat/notify` `a85f379` — webhook + SMTP delivery, durable outbox, migration
+  v5, admin routes, docs.
+
+**Verification (actual):**
+- `python3 -m pytest backend/tests -q` → **1112 passed, 254 warnings** (after
+  clearing stale `__pycache__`; baseline 1027 + 85 new).
+- Fresh-DB smoke: `/health` 200 (`schema_ready`),
+  `/health?schema_check=1` → `state=current, applied=5`,
+  `/api/v1/me` → `method=token`, `/api/v1/events?offset=0` 200,
+  notifications create/list 200, migration v5 applied.
+- No conflict markers; `data/greywatch.db` untouched.
+
+**Files changed:** 5 branches merged into `main`; `plan.md` + memory committed
+as `300466d` before the merges. Worktrees removed after merge.
+
+**Committed:** yes (merge commits on `main`); **not pushed**.
+
+**Remaining:** frontend half (WS3/WS6/real-session UI/e2e fix) is a separate
+agent's job; then decide on push/PR.
