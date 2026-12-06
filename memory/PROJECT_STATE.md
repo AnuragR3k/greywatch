@@ -1,5 +1,29 @@
 # Greywatch — Session Project State
 
+## 2026-12-06 — Landing back to a single page (What / Why / How)
+
+**Status:** Applied, committed (`ac3674e`), pushed to `origin/main`.
+
+- Reverted the three separate routes. The home page is one scrolling page
+  again: hero → **What is Greywatch** → **Why Greywatch exists** → **How it
+  works** → footer.
+- The components moved from `features/landing/pages/{WhatPage,WhyPage,HowPage}.jsx`
+  to `features/landing/sections/{WhatSection,WhySection,HowSection}.jsx`;
+  `LandingPage.jsx` composes `Hero` + the three sections. `App.jsx` no longer
+  passes `path`, and the title is back to the single landing title
+  (`Greywatch · Open-source SIEM for Linux`).
+- The **How it works** section keeps the step-by-step reveal: 01 → 02 → 03 → 04
+  one after another (~0.6s apart) with the connector filling, reduced-motion
+  safe.
+- Header unchanged: floating **GitHub + Log in**, no nav bar.
+
+**Verification (actual, Playwright/chromium via `~/.proto/tools/bun/1.3.11/bun`):**
+- Home page section ids `top, what, why, how`; header links = `GitHub`,
+  `Log in`, 0 nav elements; hero present; step titles render; no console errors;
+  no horizontal overflow at 1440/1024/390.
+- Stepping into view, step opacities ramp 01 → 02 → 03 → 04 in sequence.
+- `bun run lint` 0, `bun run build` 0, `bun run check:contrast` pass.
+
 ## 2026-12-06 — Landing split into What / Why / How pages
 
 **Status:** Applied, committed (`cd012a1`), pushed to `origin/main`.

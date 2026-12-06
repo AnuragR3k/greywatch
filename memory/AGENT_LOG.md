@@ -627,3 +627,10 @@ build 0, contrast pass.
 - Verification: pages load by hash with correct titles/h2; step opacities ramp 01->02->03->04 (~600ms apart); reduced motion [1,1,1,1]; header absolute + transparent + only GitHub/Log in on all pages; no console errors; no overflow at 1440/1024/390 (fits at 360); lint 0, build 0, contrast pass.
 - Committed `cd012a1` and pushed to `origin/main`.
 - Remaining: no in-page link between the three pages yet (reachable only by URL) — needs a decision on where those links go.
+
+## 2026-12-06 — Agent — Landing back to a single page (What / Why / How)
+- Task: user asked to have "those 3 in hero page" and chose "all three sections on the home page".
+- Changes: dropped the `#/why` and `#/how` routes; moved the components from `pages/` to `sections/{WhatSection,WhySection,HowSection}.jsx`; `LandingPage.jsx` composes Hero + What + Why + How + footer; `App.jsx` no longer passes `path` and the title is back to the single landing title. The How section keeps the step-by-step reveal. Header stays GitHub + Log in.
+- Files changed: `frontend/src/app/App.jsx`, `frontend/src/features/landing/LandingPage.jsx`, `.../landing/sections/*`, removed `.../landing/pages/*`, project memory.
+- Verification: sections top/what/why/how; header only GitHub + Log in, 0 nav; no console errors; no overflow 1440/1024/390; step opacities ramp 01->02->03->04; lint 0, build 0, contrast pass.
+- Committed `ac3674e` and pushed to `origin/main`.
