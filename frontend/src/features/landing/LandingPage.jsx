@@ -2,86 +2,26 @@
 // The embedded SOC preview is a clearly-labelled sample (see SocPreview.jsx).
 
 import { useRef } from 'react'
-import { ArrowRight, BookLock, Database, KeyRound, Radar, ShieldCheck, Terminal } from 'lucide-react'
+import { ArrowRight } from 'lucide-react'
 import { GithubIcon } from '@/components/icons/GithubIcon'
 import { SmoothScroll } from '@/components/motion/SmoothScroll'
+import { AnimatedContent } from '@/components/motion/AnimatedContent'
 import GradientASCII from '@/components/motion/GradientASCII'
-import { gsap, useGSAP, prefersReducedMotion, ScrollTrigger } from '@/lib/motion/gsap'
+import { gsap, useGSAP, prefersReducedMotion } from '@/lib/motion/gsap'
 import { SocPreview } from './SocPreview'
 
 const GITHUB_URL = 'https://github.com/AnuragR3k/greywatch'
 
-const STATEMENT_CARDS = [
-  {
-    icon: Terminal,
-    title: 'Unified event pipeline',
-    body: 'Journal, Suricata EVE, and HTTP-ingested logs are normalized into one queryable event stream with provenance.',
-  },
-  {
-    icon: ShieldCheck,
-    title: 'Rule-based detection',
-    body: 'SSH brute-force and Suricata IDS signatures raise investigated alerts with retained evidence — never duplicated endlessly.',
-  },
-  {
-    icon: BookLock,
-    title: 'Triage and resolve',
-    body: 'Review severity, rule, source, and raw evidence, then resolve alerts through the real API with confirmation.',
-  },
-  {
-    icon: Radar,
-    title: 'Collector health',
-    body: 'Journal and Suricata are reported independently — enabled, disabled, stale, or unavailable — never conflated.',
-  },
-  {
-    icon: KeyRound,
-    title: 'Revocable ingest keys',
-    body: 'Each agent posts events with its own gw_ key, scoped to ingestion and revocable without touching the dashboard login.',
-  },
-  {
-    icon: Database,
-    title: 'Single-host storage',
-    body: 'One SQLite database in WAL mode with a single writer — no external database to operate or secure.',
-  },
+const WORKFLOW = [
+  { step: '01', title: 'Collect', body: 'Journal and Suricata collectors ingest telemetry into SQLite with checkpoints.' },
+  { step: '02', title: 'Normalize', body: 'Records are parsed into a consistent event schema with source provenance.' },
+  { step: '03', title: 'Detect', body: 'Detection rules evaluate events and raise alerts with a bounded evidence window.' },
+  { step: '04', title: 'Investigate', body: 'Analysts review evidence and resolve alerts from the dashboard.' },
 ]
-
-// Scatter of the six cards around the statement, mirroring the reference:
-// the cluster sits in the middle of the screen and overlaps the headline,
-// with the statement layered on top so it stays readable.
-//
-// `left` is a percentage of the stage width, `top` a fraction of its height.
-// A runtime pass then pushes any card that would cover another card's copy.
-const CARD_PLACEMENTS = [
-  { left: 8, top: 0.0 },
-  { left: 52, top: 0.14 },
-  { left: 22, top: 0.3 },
-  { left: 66, top: 0.44 },
-  { left: 10, top: 0.62 },
-  { left: 44, top: 0.78 },
-]
-
-/** Translucent glass card used around the "why" statement. */
-function StatementCard({ icon: Icon, title, body, className = '' }) {
-  return (
-    <div
-      className={`flex flex-col rounded-[20px] border border-white/10 bg-[linear-gradient(180deg,rgba(139,92,246,0.13),rgba(255,255,255,0.03))] p-4 backdrop-blur-xl shadow-[0_24px_70px_-45px_rgba(124,58,237,0.9)] lg:w-full xl:p-5 ${className}`}
-    >
-      <span className="flex h-11 w-11 items-center justify-center rounded-full border border-accent/30 bg-accent/15 text-accent shadow-[0_0_26px_rgba(139,92,246,0.35)]">
-        <Icon size={18} aria-hidden="true" />
-      </span>
-      <div className="mt-auto pt-6 xl:pt-8">
-        <h3 className="text-[15px] font-medium text-white">{title}</h3>
-        <p className="mt-2 text-[13px] leading-relaxed text-text-secondary">{body}</p>
-      </div>
-    </div>
-  )
-}
 
 export function LandingPage({ onEnterDashboard }) {
   const stageRef = useRef(null)
   const previewRef = useRef(null)
-  const whyStageRef = useRef(null)
-  const whyTextRef = useRef(null)
-  const whyInnerRef = useRef(null)
 
   // Scroll-scrubbed scale on the dashboard preview, matching the reference
   // landing: the preview pins under the top edge and grows from 72% to 106% of
@@ -124,131 +64,6 @@ export function LandingPage({ onEnterDashboard }) {
       return () => mm.revert()
     },
     { scope: stageRef },
-  )
-
-  // "Why" stage: the statement stays put while the six cards stream
-  // continuously upward past it as one rigid group, then the statement itself
-  // lifts away at the end. Desktop only; reduced motion and narrower viewports
-  // keep the static grid.
-  useGSAP(
-    () => {
-      if (prefersReducedMotion()) return undefined
-
-      const mm = gsap.matchMedia()
-      mm.add('(min-width: 1024px)', () => {
-        const stage = whyStageRef.current
-        const text = whyTextRef.current
-        const inner = whyInnerRef.current
-        if (!stage || !text || !inner) return undefined
-
-        // The statement arrives first, on its own, so the headline is read
-        // before anything competes with it. It fades in where it sits — the
-        // text never shifts position.
-        gsap.fromTo(
-          text,
-          { autoAlpha: 0 },
-          {
-            autoAlpha: 1,
-            duration: 0.7,
-            ease: 'power2.out',
-            scrollTrigger: { trigger: stage, start: 'top top', once: true },
-          },
-        )
-
-        const cards = gsap.utils.toArray('[data-why-card]', stage)
-
-        // The wrapper is the positioned box the layout measures and the
-        // element the stream animates; the inner element is the visible card,
-        // kept only so the cleanup can reset its props.
-        const cardBodies = cards.map((card) => card.firstElementChild)
-
-        // Place the cards. The scatter comes from the positions above; the
-        // statement is layered on top of them, so the headline stays readable
-        // while cards pass behind it.
-        const layout = () => {
-          const height = inner.clientHeight || window.innerHeight
-          const width = inner.clientWidth || window.innerWidth
-          cards.forEach((card, i) => {
-            const place = CARD_PLACEMENTS[i]
-            card.style.left = `${Math.round((place.left / 100) * width)}px`
-            card.style.top = `${Math.round(place.top * height)}px`
-          })
-
-          // A card may pass over another card, but it must never cover the
-          // other one's title or body copy. Push the covered card down until
-          // its copy is clear again.
-          const copyOf = (card) => {
-            const body = card.firstElementChild
-            return [body.querySelector('h3'), body.querySelector('p')].map((el) => el.getBoundingClientRect())
-          }
-          for (let pass = 0; pass < 8; pass++) {
-            let moved = false
-            for (let i = 0; i < cards.length; i++) {
-              for (let j = i + 1; j < cards.length; j++) {
-                const box = cards[i].getBoundingClientRect()
-                const clash = copyOf(cards[j]).find(
-                  (r) => box.left < r.right && box.right > r.left && box.top < r.bottom && box.bottom > r.top,
-                )
-                if (!clash) continue
-                const top = Number.parseInt(cards[j].style.top, 10) + Math.ceil(clash.bottom - box.top) + 12
-                cards[j].style.top = `${top}px`
-                moved = true
-              }
-            }
-            if (!moved) break
-          }
-        }
-        layout()
-
-        // Card heights change once the webfont lands, so re-place them when
-        // they do.
-        const observer = new ResizeObserver(() => layout())
-        cards.forEach((card) => observer.observe(card))
-
-        const relayout = () => {
-          layout()
-          ScrollTrigger.refresh()
-        }
-        window.addEventListener('resize', relayout)
-
-        const tl = gsap.timeline({
-          scrollTrigger: {
-            trigger: stage,
-            start: 'top top',
-            end: 'bottom bottom',
-            scrub: 0.5,
-          },
-        })
-        // The cards stream upward as one rigid group: every card moves the
-        // same distance over the same span, so the scatter keeps its shape
-        // and the collision resolution above stays valid at every step.
-        //
-        // The group waits a beat for the statement, then starts just below the
-        // bottom edge and leaves past the top. Because the cards sit at
-        // different heights, the topmost one arrives first and the rest follow
-        // in turn — one after another, the way they do in the reference.
-        const fold = inner.clientHeight || window.innerHeight
-        const groupBottom = Math.max(
-          ...cards.map((card) => (Number.parseInt(card.style.top, 10) || 0) + card.offsetHeight),
-        )
-        const yStart = fold + 40
-        const yEnd = -groupBottom - 40
-
-        cards.forEach((card) => {
-          tl.fromTo(card, { y: yStart }, { y: yEnd, ease: 'none', duration: 0.9, immediateRender: true }, 0.08)
-        })
-        tl.to(text, { y: -190, autoAlpha: 0, ease: 'power1.in', duration: 0.14 }, 0.86)
-
-        return () => {
-          window.removeEventListener('resize', relayout)
-          observer.disconnect()
-          gsap.set([inner, ...cards, ...cardBodies, text], { clearProps: 'transform,opacity,visibility' })
-        }
-      })
-
-      return () => mm.revert()
-    },
-    { scope: whyStageRef },
   )
 
   return (
@@ -324,46 +139,71 @@ export function LandingPage({ onEnterDashboard }) {
           </div>
         </section>
 
-        {/* Why Greywatch exists — the statement holds still while six
-            translucent cards drift past it, then the statement lifts away. */}
-        <section id="why" className="relative">
-          <div ref={whyStageRef} className="relative motion-safe:lg:h-[280vh]">
-            <div className="motion-safe:lg:sticky motion-safe:lg:top-0 motion-safe:lg:h-screen motion-safe:lg:overflow-hidden">
-              <div ref={whyInnerRef} className="relative mx-auto flex w-full max-w-[1500px] flex-col justify-center gap-12 px-5 py-24 lg:h-full lg:gap-0 lg:px-10 lg:py-0">
-                <div
-                  ref={whyTextRef}
-                  className="relative order-1 text-center"
-                >
-                  <span className="inline-flex items-center rounded-full border border-accent/40 bg-accent/10 px-4 py-1.5 text-xs font-medium tracking-wide text-text-primary/90">
-                    Why Greywatch exists
-                  </span>
-                  <h2 className="mx-auto mt-8 max-w-[720px] text-[clamp(32px,4.2vw,54px)] font-medium leading-[1.1] tracking-tight text-white lg:max-w-[440px] xl:max-w-[560px]">
-                    Logs tell you what happened. Not why it matters.
-                  </h2>
-                  <p className="mx-auto mt-8 max-w-[640px] text-[clamp(16px,1.4vw,19px)] leading-[1.6] text-text-primary/80 lg:max-w-[420px] xl:max-w-[520px]">
-                    Linux authentication and Suricata telemetry arrive as separate streams, in
-                    different shapes, with no shared story. Greywatch normalizes them into one event
-                    model, runs detection rules over the result, and keeps the evidence attached — so
-                    an alert is something you can open, read, and resolve.
-                  </p>
-                </div>
+        {/* What is Greywatch */}
+        <section id="what" className="mx-auto max-w-[1360px] px-5 py-24 lg:px-10 lg:py-28">
+          <AnimatedContent distance={30} duration={0.7} threshold={0.2}>
+            <span className="inline-flex items-center rounded-full border border-accent/40 bg-accent/10 px-4 py-1.5 text-xs font-medium tracking-wide text-text-primary/90">
+              What is Greywatch
+            </span>
+          </AnimatedContent>
+          <AnimatedContent
+            className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-2 lg:items-start"
+            distance={40}
+            duration={0.7}
+            threshold={0.2}
+          >
+            <h2 className="max-w-[560px] text-[clamp(28px,3.4vw,44px)] font-medium leading-[1.12] tracking-tight text-white">
+              A small, self-hosted SIEM for Linux.
+            </h2>
+            <p className="max-w-[600px] text-[clamp(16px,1.3vw,18px)] leading-[1.7] text-text-primary/80">
+              Greywatch ingests SSH, sudo, and Suricata telemetry into one event model, runs
+              detection rules over the result, and gives you a focused console to investigate and
+              resolve what fired. FastAPI and SQLite behind a React dashboard, built to run on a
+              single host.
+            </p>
+          </AnimatedContent>
+        </section>
 
-                {/* The cards float in front of the statement, as in the
-                    reference, so they read as a layered stack over the copy. */}
-                <div className="order-2 z-20 grid grid-cols-1 gap-6 sm:grid-cols-2 motion-safe:lg:absolute motion-safe:lg:inset-0 motion-safe:lg:block">
-                  {STATEMENT_CARDS.map((card) => (
-                    <div
-                      key={card.title}
-                      data-why-card
-                      className="will-change-transform motion-safe:lg:absolute motion-safe:lg:w-[230px] motion-safe:xl:w-[270px]"
-                    >
-                      <StatementCard {...card} />
-                    </div>
-                  ))}
-                </div>
+        {/* Why Greywatch exists */}
+        <section id="why" className="mx-auto max-w-[1360px] px-5 py-24 text-center lg:px-10 lg:py-28">
+          <AnimatedContent distance={30} duration={0.7} threshold={0.25}>
+            <span className="inline-flex items-center rounded-full border border-accent/40 bg-accent/10 px-4 py-1.5 text-xs font-medium tracking-wide text-text-primary/90">
+              Why Greywatch exists
+            </span>
+            <h2 className="mx-auto mt-8 max-w-[760px] text-[clamp(32px,4.2vw,54px)] font-medium leading-[1.1] tracking-tight text-white">
+              Logs tell you what happened. Not why it matters.
+            </h2>
+            <p className="mx-auto mt-8 max-w-[640px] text-[clamp(16px,1.4vw,19px)] leading-[1.6] text-text-primary/80">
+              Linux authentication and Suricata telemetry arrive as separate streams, in
+              different shapes, with no shared story. Greywatch normalizes them into one event
+              model, runs detection rules over the result, and keeps the evidence attached — so
+              an alert is something you can open, read, and resolve.
+            </p>
+          </AnimatedContent>
+        </section>
+
+        {/* How it works */}
+        <section id="how" className="mx-auto max-w-[1360px] px-5 py-24 lg:px-10 lg:py-28">
+          <AnimatedContent distance={30} duration={0.7} threshold={0.2}>
+            <h2 className="text-[clamp(26px,3.2vw,38px)] font-semibold leading-tight tracking-tight text-white">
+              How it works.
+            </h2>
+          </AnimatedContent>
+          <AnimatedContent
+            className="mt-10 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
+            distance={50}
+            duration={0.7}
+            stagger={0.08}
+            threshold={0.15}
+          >
+            {WORKFLOW.map((w) => (
+              <div key={w.step} className="rounded-panel border border-border-card bg-card p-5">
+                <span className="font-mono text-xs text-accent">{w.step}</span>
+                <h3 className="mt-2 text-sm font-semibold text-text-primary">{w.title}</h3>
+                <p className="mt-2 text-xs leading-relaxed text-text-muted">{w.body}</p>
               </div>
-            </div>
-          </div>
+            ))}
+          </AnimatedContent>
         </section>
 
         {/* Footer */}
