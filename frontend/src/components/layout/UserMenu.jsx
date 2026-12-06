@@ -5,6 +5,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { LogOut, Settings as SettingsIcon, UserRound } from 'lucide-react'
 import { OPERATOR, initials } from '@/features/profile/operator'
+import { useMe } from '@/hooks/useTelemetry'
 import { cn } from '@/lib/utils'
 
 const ITEM =
@@ -13,6 +14,10 @@ const ITEM =
 export function UserMenu({ onNavigate, onSignOut }) {
   const [open, setOpen] = useState(false)
   const ref = useRef(null)
+  // Real session identity; the placeholder only covers an unreadable/older API.
+  const { data: me } = useMe()
+  const name = me?.operator?.name || OPERATOR.name
+  const email = me?.operator?.email || null
 
   useEffect(() => {
     if (!open) return undefined
@@ -36,10 +41,10 @@ export function UserMenu({ onNavigate, onSignOut }) {
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label="Account menu"
-        title={OPERATOR.name}
+        title={name}
         className="flex h-8 w-8 items-center justify-center rounded-full border border-white/[0.07] bg-white/[0.04] text-[13px] font-semibold text-text-secondary transition-colors hover:bg-white/[0.07] hover:text-text-primary"
       >
-        {initials(OPERATOR.name)}
+        {initials(name)}
       </button>
 
       {open && (
@@ -48,8 +53,8 @@ export function UserMenu({ onNavigate, onSignOut }) {
           className="absolute right-0 z-50 mt-2 w-56 overflow-hidden rounded-lg border border-border-card bg-raised p-1 shadow-xl"
         >
           <div className="px-2.5 py-2">
-            <p className="truncate text-[14px] font-medium text-text-primary">{OPERATOR.name}</p>
-            <p className="truncate text-[13px] text-text-muted">{OPERATOR.email}</p>
+            <p className="truncate text-[14px] font-medium text-text-primary">{name}</p>
+            <p className="truncate text-[13px] text-text-muted">{email || 'Single-operator instance'}</p>
           </div>
           <div className="my-1 h-px bg-border-card" />
           <button type="button" role="menuitem" className={ITEM} onClick={() => go('/dashboard/profile')}>

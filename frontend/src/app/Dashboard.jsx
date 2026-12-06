@@ -14,6 +14,7 @@ import { SuricataPage } from '@/features/collectors/SuricataPage'
 import { AgentsPage } from '@/features/agents/AgentsPage'
 import { ProfilePage } from '@/features/profile/ProfilePage'
 import { SettingsPage } from '@/features/settings/SettingsPage'
+import { NotificationsPage } from '@/features/notifications/NotificationsPage'
 
 function renderView(path, onNavigate, onSignOut) {
   if (path.startsWith('/dashboard/alerts')) return <AlertsPage />
@@ -23,6 +24,7 @@ function renderView(path, onNavigate, onSignOut) {
   if (path.startsWith('/dashboard/suricata')) return <SuricataPage />
   if (path.startsWith('/dashboard/agents')) return <AgentsPage />
   if (path.startsWith('/dashboard/profile')) return <ProfilePage onSignOut={onSignOut} />
+  if (path.startsWith('/dashboard/settings/notifications')) return <NotificationsPage />
   if (path.startsWith('/dashboard/settings')) return <SettingsPage />
   return <OverviewPage onNavigate={onNavigate} />
 }
@@ -54,7 +56,7 @@ export function Dashboard({ path, navigate }) {
   return (
     <Shell
       navItems={NAV_ITEMS}
-      activePath={activeNav.path}
+      activePath={activeNav.navPath || activeNav.path}
       onNavigate={navigate}
       title={activeNav.title}
       subtitle={activeNav.subtitle}

@@ -51,6 +51,18 @@ export function formatRelative(value) {
   return `${days}d ago`
 }
 
+/** Compact duration from a millisecond count, e.g. "0s", "45s", "4m", "3h", "2d". */
+export function formatDuration(ms) {
+  if (!Number.isFinite(ms)) return DASH
+  const secs = Math.max(0, Math.round(ms / 1000))
+  if (secs < 60) return `${secs}s`
+  const mins = Math.floor(secs / 60)
+  if (mins < 60) return `${mins}m`
+  const hours = Math.floor(mins / 60)
+  if (hours < 24) return `${hours}h`
+  return `${Math.floor(hours / 24)}d`
+}
+
 /** Age in milliseconds, or null when unparseable. */
 export function ageMs(value) {
   const d = toDate(value)

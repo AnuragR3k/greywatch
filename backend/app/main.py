@@ -436,20 +436,21 @@ class RateLimitMiddleware:
         #: bucket key -> [tokens, last_update]
         self._buckets: dict[object, list] = {}
 
-    def _client_key(self, scope) -> object:
+    def _client_key(self, scope, category: str | None) -> object:
         """Derive a rate-limit key from the request, never forwarding headers.
 
-        In token mode (``GREYWATCH_API_TOKEN`` set) all authenticated callers
-        share one bucket keyed by the token value itself (shared-secret model).
-        In loopback mode the key is the ASGI peer host. The raw token is used
-        only as an internal dictionary key and is never logged or returned.
+        In token mode (``GREYWATCH_API_TOKEN`` set) authenticated callers get a
+        bucket per (token, category) so ingestion/reads/collector/alert_close
+        have independent limits. In loopback mode the key is (ip, host,
+        category). The raw token is used only as an internal dictionary key and
+        is never logged or returned.
         """
         token = get_api_token()
         if token:
-            return ("token", token)
+            return ("token", token, category)
         client = scope.get("client")
         host = client[0] if client else None
-        return ("ip", host or "unknown")
+        return ("ip", host or "unknown", category)
 
     def _limit_for_path(self, path: str, cfg: RateLimitConfig) -> int | None:
         """Return the requests-per-minute limit for a path, or None if exempt."""
@@ -475,7 +476,8 @@ class RateLimitMiddleware:
             await self.app(scope, receive, send)
             return
 
-        key = self._client_key(scope)
+        category = _category_for_path(path)
+        key = self._client_key(scope, category)
         now = self.clock()
         refill_per_sec = limit / 60.0
         capacity = limit * cfg.burst_multiplier
@@ -1327,6 +1329,12 @@ def ingest(request: IngestRequest, http_request: Request):
     client-generated stable identifier). Replaying the same identifier does not
     insert a duplicate event or increment detection counts; see
     :func:`backend.app.siem.ingest_lines` for the count contract.
+
+    The response now includes ``id_map``: a list parallel to the input
+    ``lines`` where each entry is ``{"id": <db_id>, "source_record_id": <eid>}``
+    for inserted events, or ``null`` for skipped lines (duplicates, integrity
+    races, or unparsable). This lets clients map their client-generated
+    identifiers to the stored event rows.
 
     Agent attribution: if authenticated with an agent API key, events are
     automatically attributed to that agent. The agent identity comes from the

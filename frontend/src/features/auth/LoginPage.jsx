@@ -7,11 +7,27 @@ import { ArrowLeft } from 'lucide-react'
 import { GreywatchLogo } from '@/components/icons/GreywatchLogo'
 import { Panel } from '@/components/ui/Panel'
 import { Button } from '@/components/ui/Button'
+import { useMe } from '@/hooks/useTelemetry'
 
 const inputClass =
   'h-10 w-full rounded-md border border-border-card bg-background px-3 text-[15px] text-text-primary placeholder:text-text-muted outline-none focus:border-accent'
 
+const SESSION_METHOD = {
+  loopback: 'Loopback trust',
+  token: 'Shared API token',
+  basic_auth: 'Reverse proxy basic auth',
+}
+
 export function LoginPage({ onSignIn, onBack }) {
+  // Probe the real session endpoint so this screen reports the genuine trust
+  // boundary instead of implying a password store that does not exist.
+  const me = useMe()
+  const sessionLabel = me.loading && me.data == null
+    ? 'Checking the API session…'
+    : me.data
+      ? `API session detected: ${SESSION_METHOD[me.data.method] || me.data.method}`
+      : 'The API session could not be verified.'
+
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState(null)
@@ -26,7 +42,9 @@ export function LoginPage({ onSignIn, onBack }) {
     }
     setError(null)
     setPending(true)
-    // UI preview only — no backend call yet.
+    // Hand-off only: the credential boundary is the proxy / API token. Re-probe
+    // /me so the console opens with the real method visible.
+    me.refetch()
     window.setTimeout(() => {
       setPending(false)
       onSignIn()
@@ -44,7 +62,9 @@ export function LoginPage({ onSignIn, onBack }) {
 
           <Panel className="p-6 sm:p-7">
             <h1 className="text-[22px] font-semibold tracking-tight text-text-primary">Sign in</h1>
-            <p className="mt-1 text-[15px] text-text-muted">Welcome back. Sign in to your Greywatch console.</p>
+            <p className="mt-1 text-[15px] text-text-muted">
+              Continue to the Greywatch console. Credentials are enforced by your reverse proxy or API token.
+            </p>
 
             <form onSubmit={handleSubmit} className="mt-6 flex flex-col gap-4" noValidate>
               <div>
@@ -94,8 +114,11 @@ export function LoginPage({ onSignIn, onBack }) {
               </Button>
             </form>
 
-            <p className="mt-6 border-t border-white/[0.06] pt-4 text-center text-[13px] leading-relaxed text-text-muted">
-              Self-hosted, single-operator instance. Access is enforced by your reverse proxy.
+            <p className="mt-4 text-center text-[13px] leading-relaxed text-text-muted">{sessionLabel}</p>
+
+            <p className="mt-4 border-t border-white/[0.06] pt-4 text-center text-[13px] leading-relaxed text-text-muted">
+              Self-hosted, single-operator instance. There is no local password store: access is enforced
+              by Caddy basic auth or <span className="font-mono text-text-secondary">GREYWATCH_API_TOKEN</span>.
             </p>
           </Panel>
 

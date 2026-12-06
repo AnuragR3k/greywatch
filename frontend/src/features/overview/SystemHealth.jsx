@@ -9,6 +9,7 @@ import { StatusDot } from '@/components/ui/StatusDot'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { collectorState } from '@/lib/format/telemetry'
 import { describeApiError } from '@/lib/api/errors'
+import { formatRelative } from '@/lib/format/datetime'
 
 function apiDescriptor(health, loading, error) {
   if (loading && health == null) return { tone: 'unknown', label: 'Checking…', detail: 'Contacting the API' }
@@ -22,11 +23,14 @@ function collectorDescriptor(status, loading, error) {
   if (status == null) return { tone: 'unavailable', label: 'Unavailable', detail: error ? describeApiError(error) : 'No status' }
   const state = collectorState(status)
   const ingested = Number.isFinite(Number(status.events_ingested)) ? Number(status.events_ingested) : null
+  const lastSuccessAt = status.last_successful_run_at || status.last_run_at
   const detail = !status.enabled
     ? 'Disabled by default'
-    : ingested == null
-      ? state.label
-      : `${state.label} · ${ingested.toLocaleString()} ingested`
+    : state.stale && lastSuccessAt
+      ? `Stale · last success ${formatRelative(lastSuccessAt)}`
+      : ingested == null
+        ? state.label
+        : `${state.label} · ${ingested.toLocaleString()} ingested`
   return { tone: state.tone, label: status.enabled ? state.label : 'Disabled', detail }
 }
 

@@ -487,14 +487,13 @@ def _db_is_wal(path: Path) -> bool:
 def _open_readonly_with_wal_copy(path: Path) -> tuple[sqlite3.Connection, str | None]:
     """Open ``path`` read-only, copying to a temp dir if WAL mode is active.
 
-    If the database header indicates WAL journaling mode, the database and any
-    present ``-wal`` / ``-shm`` companions are copied to a private temporary
-    directory and the *copy* is opened ``mode=ro``. This applies any
-    uncheckpointed WAL data to the inspected copy without creating or modifying
-    sidecars beside the original database (opening a WAL database directly in
-    ``mode=ro`` would create ``-shm``/``-wal`` files next to the original).
-    When the database is in rollback-journal mode the original file is opened
-    directly with ``mode=ro`` and no sidecars are ever created.
+    If the database header indicates WAL journaling mode, a consistent snapshot
+    is created using SQLite's online backup API. This copies the database *and*
+    its WAL data atomically to a private temporary file without creating or
+    modifying sidecars beside the original database (opening a WAL database
+    directly in ``mode=ro`` would create ``-shm``/``-wal`` files next to the
+    original). When the database is in rollback-journal mode the original file is
+    opened directly with ``mode=ro`` and no sidecars are ever created.
 
     Returns ``(connection, temp_dir_or_None)``. When ``temp_dir`` is not
     ``None`` the caller must remove it (via :func:`_maybe_cleanup`) after
@@ -505,13 +504,19 @@ def _open_readonly_with_wal_copy(path: Path) -> tuple[sqlite3.Connection, str | 
     stem = resolved.name
     if _db_is_wal(resolved):
         tmp_dir = tempfile.mkdtemp(prefix="greywatch-inspect-", dir=tempfile.gettempdir())
+        dst = os.path.join(tmp_dir, stem)
         try:
-            dst = os.path.join(tmp_dir, stem)
-            shutil.copy2(resolved, dst)
-            for ext in ("-wal", "-shm"):
-                side = parent / f"{stem}{ext}"
-                if side.exists():
-                    shutil.copy2(side, os.path.join(tmp_dir, f"{stem}{ext}"))
+            # Open the original read/write (it's WAL so no exclusive lock needed),
+            # use the backup API to copy to a clean DELETE-mode file in the temp
+            # dir. This captures a consistent snapshot including any uncheckpointed
+            # WAL data, without creating sidecars next to the original.
+            src_conn = sqlite3.connect(resolved)
+            dst_conn = sqlite3.connect(dst)
+            try:
+                src_conn.backup(dst_conn)
+            finally:
+                src_conn.close()
+                dst_conn.close()
             connection = sqlite3.connect(_read_only_uri(Path(dst)), uri=True)
         except BaseException:
             shutil.rmtree(tmp_dir, ignore_errors=True)

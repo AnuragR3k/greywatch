@@ -878,7 +878,7 @@ def collect_once(config: CollectorConfig | None = None) -> CollectResult:
             if (e["timestamp"], e["host"], e["raw_message"]) not in existing_keys
         ]
 
-        inserted_events, new_alerts, _new_incidents = siem._store_events_and_detect(
+        inserted_events, new_alerts, _new_incidents, _id_map = siem._store_events_and_detect(
             new_events, connection
         )
 

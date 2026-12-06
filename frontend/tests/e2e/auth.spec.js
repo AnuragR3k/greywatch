@@ -67,14 +67,21 @@ test.describe('Login and profile', () => {
     await expect(page.locator('h1')).toHaveText('Sign in')
   })
 
-  test('the password form validates that the new passwords match', async ({ page }) => {
+  test('renders the real session method and offers no fake password change', async ({ page }) => {
     await page.goto('/#/dashboard/profile')
     await expect(page.locator('h1')).toHaveText('Profile')
 
-    await page.locator('#pw-new').fill('correct-horse')
-    await page.locator('#pw-confirm').fill('battery-staple')
-    await page.getByRole('button', { name: 'Update password' }).click()
-    await expect(page.getByText('The new password and confirmation must match.')).toBeVisible()
+    // Either /api/v1/me answered (loopback/token/basic auth) or the page
+    // explicitly reports that the session endpoint is unavailable. It must
+    // never present placeholder credentials as a real user account.
+    await expect(
+      page.getByText(/Loopback trust|Shared API token|Reverse proxy basic auth|Unverified/).first(),
+    ).toBeVisible()
+
+    // There is no backend password store, so there is no password form and no
+    // "password updated" success message.
+    await expect(page.getByRole('button', { name: 'Update password' })).toHaveCount(0)
+    await expect(page.getByText(/does not store operator passwords/)).toBeVisible()
   })
 
   test('records no uncaught page exceptions across login and profile', async ({ page }) => {

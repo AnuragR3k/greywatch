@@ -729,7 +729,7 @@ def _is_duplicate_event(connection: sqlite3.Connection, event: dict) -> bool:
 
 def _store_events_and_detect(
     events: list[dict], connection: sqlite3.Connection
-) -> tuple[list[dict], list[dict]]:
+) -> tuple[list[dict], list[dict], list[dict], list[dict | None]]:
     """Persist normalized events and run the shared detection pipeline.
 
     Events must already be in the shape produced by ``parse_auth_line`` (or the
@@ -747,9 +747,16 @@ def _store_events_and_detect(
     entire batch. Records without a native identifier (``source_record_id`` is
     NULL) are not deduplicated here; they rely on collector-side checkpointing.
     Skipped duplicates are not inserted and therefore cannot inflate detection
-    counts. Returns ``(inserted_events, new_alerts, new_incidents)``.
+    counts.
+
+    Returns ``(inserted_events, new_alerts, new_incidents, id_map)`` where
+    ``id_map`` is a list parallel to the input ``events``: each entry is the
+    database ID of the inserted row, or ``None`` if the event was skipped
+    (duplicate, integrity race, or unparsable). This allows callers to map
+    client-generated ``event_ids`` to the stored event rows.
     """
     inserted_events = []
+    id_map: list[dict | None] = []
 
     # Check if events table has agent_id column (added in v2 migration)
     has_agent_id = any(
@@ -764,6 +771,7 @@ def _store_events_and_detect(
         event.setdefault("content_hash", _content_hash(event))
 
         if _is_duplicate_event(connection, event):
+            id_map.append(None)
             continue  # replayed record: do not insert, do not count
 
         try:
@@ -836,9 +844,11 @@ def _store_events_and_detect(
             # another transaction inserted the same identifiable record first.
             # Treat this row as a duplicate and continue with the rest of the
             # batch rather than rolling the whole batch back.
+            id_map.append(None)
             continue
 
         inserted_events.append({"id": cursor.lastrowid, **event})
+        id_map.append({"id": cursor.lastrowid, "source_record_id": event.get("source_record_id")})
 
     new_alerts, new_incidents = evaluate_detections(events, inserted_events, connection)
 
@@ -856,7 +866,7 @@ def _store_events_and_detect(
     except Exception:  # pragma: no cover - defensive: ingest must not fail here
         logger.exception("failed to enqueue alert notifications")
 
-    return inserted_events, new_alerts, new_incidents
+    return inserted_events, new_alerts, new_incidents, id_map
 
 
 def _suricata_alert_description(event: dict, count: int) -> str:
@@ -2028,7 +2038,7 @@ def ingest_lines(
         parsed_events.append(event)
 
     with _connection() as connection:
-        inserted_events, new_alerts, new_incidents = _store_events_and_detect(
+        inserted_events, new_alerts, new_incidents, id_map = _store_events_and_detect(
             parsed_events, connection
         )
 
@@ -2042,6 +2052,7 @@ def ingest_lines(
         "events": inserted_events,
         "alerts": new_alerts,
         "incidents": new_incidents,
+        "id_map": id_map,
     }
 
 
@@ -2063,7 +2074,7 @@ def ingest_events(events: list[dict], agent_id: int | None = None) -> dict:
             event["agent_id"] = agent_id
 
     with _connection() as connection:
-        inserted_events, new_alerts, new_incidents = _store_events_and_detect(
+        inserted_events, new_alerts, new_incidents, id_map = _store_events_and_detect(
             events, connection
         )
 
@@ -2075,6 +2086,7 @@ def ingest_events(events: list[dict], agent_id: int | None = None) -> dict:
         "events": inserted_events,
         "alerts": new_alerts,
         "incidents": new_incidents,
+        "id_map": id_map,
     }
 
 

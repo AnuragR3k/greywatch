@@ -1538,7 +1538,11 @@ def test_collect_db_failure_rolls_back_and_preserves_checkpoint(
         calls["n"] += 1
         raise sqlite3.OperationalError("database is locked")
 
-    monkeypatch.setattr(siem, "_store_events_and_detect", flaky)
+    def flaky_wrapper(events, connection):
+        i, a, inc, _idmap = flaky(events, connection)
+        return i, a, inc
+
+    monkeypatch.setattr(siem, "_store_events_and_detect", flaky_wrapper)
 
     with pytest.raises(sqlite3.OperationalError):
         collect_once(cfg)
@@ -1586,7 +1590,7 @@ def test_evaluate_detections_dispatches_all_rules(_db):
     suri_event = parse_eve_record(rec, raw_line=json.dumps(rec))
 
     with _connection() as connection:
-        inserted, alerts, incidents = siem._store_events_and_detect(
+        inserted, alerts, incidents, _idmap = siem._store_events_and_detect(
             [*ssh_events, suri_event], connection
         )
 
