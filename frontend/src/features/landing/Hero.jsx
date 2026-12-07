@@ -3,6 +3,7 @@
 // embedded SOC preview is a clearly-labelled sample (see SocPreview.jsx).
 
 import { useRef } from 'react'
+import GradientASCII from '@/components/motion/GradientASCII'
 import { gsap, useGSAP, prefersReducedMotion } from '@/lib/motion/gsap'
 import { SocPreview } from './SocPreview'
 
@@ -55,9 +56,24 @@ export function Hero() {
   return (
     <section id="top" className="gw-grid-bg relative">
       <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+        <GradientASCII
+          colors={['#0b0518', '#2e1065', '#7c3aed', '#a78bfa', '#f0abfc']}
+          shape="horizon"
+          characters=" =+xX0S8#@"
+          cellSize={18}
+          density={0.7}
+          glow={0.22}
+          speed={0.55}
+          flow={0.6}
+          softness={0.6}
+          gradientOpacity={0.85}
+          grain={0.07}
+          variation={1}
+          fontFamily='"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace'
+        />
         <div
           className="absolute inset-0"
-          style={{ background: 'linear-gradient(180deg, rgba(10,13,16,0.4) 0%, rgba(10,13,16,0) 34%, rgba(10,13,16,0.55) 76%, #0a0d10 100%)' }}
+          style={{ background: 'linear-gradient(180deg, rgba(8,8,11,0.4) 0%, rgba(8,8,11,0) 34%, rgba(8,8,11,0.55) 76%, #08080b 100%)' }}
         />
         {/* Soft focus scrim: keeps the copy readable while the glyph field
             stays vivid towards the edges. */}

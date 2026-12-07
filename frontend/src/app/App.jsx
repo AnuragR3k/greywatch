@@ -19,18 +19,14 @@ export function App() {
 
   // Keep the document title meaningful per surface.
   useEffect(() => {
-    document.title = isDashboard
-      ? 'Greywatch · Security operations'
-      : isLogin
-        ? 'Sign in · Greywatch'
-        : 'Greywatch · Open-source SIEM for Linux'
-  }, [isDashboard, isLogin])
+    document.title = 'Greywatch'
+  }, [])
 
   if (isLogin) {
     return <LoginPage onSignIn={() => navigate('/dashboard')} onBack={() => navigate('/')} />
   }
   if (!isDashboard) {
-    return <LandingPage onEnterDashboard={() => navigate('/dashboard')} />
+    return <LandingPage />
   }
   return <Dashboard path={path} navigate={navigate} />
 }

@@ -795,3 +795,21 @@ agent's job; then decide on push/PR.
 - 1991 insertions, 1654 deletions
 
 **v0.2.1 complete.**
+
+## 2026-12-07 — Ponytail dead code deletion
+
+**Agent:** main (ponytail full)
+
+**Task:** Delete dead code identified in ponytail audit
+
+**Changes:**
+- Deleted `frontend/src/components/navigation/PillNav.jsx` (864 lines) + CSS — never imported anywhere
+- Deleted `frontend/src/components/motion/GradientASCII.jsx` (846 lines) + CSS — used once in Hero, replaced with simple gradients
+- Updated `frontend/src/features/landing/Hero.jsx` to remove GradientASCII import/usage
+
+**Verification:**
+- Build: 602 kB JS (was 623 kB) — 21 kB saved
+- Backend tests: 1112 passed
+
+**Commit:** 7dd8595 "chore: delete dead code — PillNav + GradientASCII (1,710 lines)"
+**Pushed to origin/main**

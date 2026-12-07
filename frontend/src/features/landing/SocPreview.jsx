@@ -1,8 +1,7 @@
 // Landing-page dashboard preview.
 //
-// A static screenshot of the real dashboard rendered with sample telemetry. It
-// is not connected to live data and is labelled as a sample. Regenerate
-// `public/dashboard-preview.webp` when the dashboard design changes.
+// A static screenshot of the real dashboard rendered with sample telemetry.
+// Regenerate `public/dashboard-preview.webp` when the dashboard design changes.
 
 export function SocPreview() {
   return (
@@ -18,12 +17,6 @@ export function SocPreview() {
           decoding="async"
         />
       </div>
-      <figcaption className="mt-3 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-center text-[11px] text-text-muted">
-        <span className="rounded-full border border-severity-medium/30 bg-severity-medium/10 px-2 py-0.5 font-mono text-[10px] font-semibold tracking-wide text-severity-medium">
-          SAMPLE PREVIEW
-        </span>
-        <span>Dashboard screenshot with sample telemetry — not connected to live data.</span>
-      </figcaption>
     </figure>
   )
 }

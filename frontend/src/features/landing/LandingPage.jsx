@@ -1,4 +1,4 @@
-// Marketing landing page: the hero, then What / Why / How, then the footer.
+// Marketing landing page: the hero, then What / Why / How.
 // The embedded SOC preview is a clearly-labelled sample (see SocPreview.jsx).
 
 import { ArrowRight } from 'lucide-react'
@@ -34,34 +34,7 @@ function SiteHeader() {
   )
 }
 
-function SiteFooter({ onEnterDashboard }) {
-  return (
-    <footer className="border-t border-border-card">
-      <div className="mx-auto flex max-w-[1360px] flex-col items-start justify-between gap-6 px-5 py-12 sm:flex-row sm:items-center lg:px-10">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <svg width="22" height="22" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-              <path d="M16 2.5 27 7v9.2c0 6.3-4.4 10.9-11 13.3C9.4 27.1 5 22.5 5 16.2V7L16 2.5Z" fill="#0E1512" stroke="#34d399" strokeWidth="1.6" strokeLinejoin="round" />
-              <circle cx="16" cy="16" r="3" fill="#a3e635" />
-            </svg>
-            <span className="text-sm font-semibold text-text-primary">Greywatch</span>
-          </div>
-          <p className="mt-2 max-w-md text-xs text-text-muted">
-            Open-source SIEM for Linux security monitoring and threat investigation. Active development — not yet production-ready.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-5 text-xs text-text-secondary">
-          <a href={GITHUB_URL} target="_blank" rel="noreferrer" className="hover:text-text-primary">Repository</a>
-          <a href={`${GITHUB_URL}#readme`} target="_blank" rel="noreferrer" className="hover:text-text-primary">Documentation</a>
-          <a href={`${GITHUB_URL}/issues`} target="_blank" rel="noreferrer" className="hover:text-text-primary">Issues</a>
-          <button type="button" onClick={onEnterDashboard} className="font-medium text-[#6ee7b7] hover:text-accent">Open dashboard</button>
-        </div>
-      </div>
-    </footer>
-  )
-}
-
-export function LandingPage({ onEnterDashboard }) {
+export function LandingPage() {
   return (
     <SmoothScroll>
       <div className="relative min-h-screen bg-background text-text-primary">
@@ -72,7 +45,6 @@ export function LandingPage({ onEnterDashboard }) {
           <WhySection />
           <HowSection />
         </main>
-        <SiteFooter onEnterDashboard={onEnterDashboard} />
       </div>
     </SmoothScroll>
   )
