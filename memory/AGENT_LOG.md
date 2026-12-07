@@ -813,3 +813,23 @@ agent's job; then decide on push/PR.
 
 **Commit:** 7dd8595 "chore: delete dead code — PillNav + GradientASCII (1,710 lines)"
 **Pushed to origin/main**
+
+## 2026-12-07 — Landing polish + favicon (commit 0e30360)
+
+**Agent:** main (ponytail full)
+
+**Task:** User-directed landing page tweaks:
+- Favicon: replaced purple bolt with Greywatch wedge mark (white on transparent, no tile) per user's logo.png
+- Tab title: always just "Greywatch" (removed "· Open-source SIEM..." suffix)
+- Removed landing footer entirely (brand block, Repository/Documentation/Issues links, Open dashboard button)
+- Removed SAMPLE PREVIEW badge + caption from SocPreview (screenshot kept)
+- Restored GradientASCII hero field (was deleted as dead code earlier); overlay gradient now fades to page bg #08080b so hero/section seam is invisible
+
+**Verification:** frontend build ✅, lint clean ✅, e2e 15/15 ✅, backend 1112 passed (earlier this session)
+
+**Commit:** 0e30360 pushed to origin/main
+
+**Notes:**
+- `LandingPage` no longer takes `onEnterDashboard`; App.jsx updated.
+- Architecture Q answered: no Supabase — all persistence stays in SQLite (`data/greywatch.db`). Editable profile would be migration v006 + single-row `operator_profile` table + PATCH /api/v1/me. Storage page + admin API still unbuilt.
+- Launch checklist: code is launch-ready (tests/build/e2e green); remaining = commit (done), deploy per docs/DEPLOYMENT.md (DNS, Caddy TLS, token, dist copy), retention/backup cron, staging migration run.

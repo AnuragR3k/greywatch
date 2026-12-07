@@ -37,4 +37,6 @@ Create and implement the v0.2.1 "notify + identity" plan for Greywatch.
 `main` (b30074b)
 
 ## Next Actions
-None — v0.2.1 complete.
+- (2026-12-07) Landing polish committed (0e30360): wedge favicon, plain title, footer removed, sample badge removed, GradientASCII restored.
+- Unbuilt requests: Storage settings page + `GET /api/v1/admin/storage` (sizes/counts/retention/backup + dry-run scan); editable profile (migration v006 `operator_profile` + PATCH `/api/v1/me`).
+- Launch: deploy per docs/DEPLOYMENT.md; schedule backup + retention cron; run migrations once on staging copy.
