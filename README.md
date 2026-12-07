@@ -1,34 +1,41 @@
-# Greywatch
-
-A small, self-hosted SIEM for Linux. It pulls in SSH/sudo logs and Suricata alerts, runs detection rules on them, and gives you a dashboard to investigate what fired.
-
-I built it to learn how a SIEM works end to end: ingestion, normalization, detection, and triage. It's a learning project that runs well on a single host, not a replacement for Wazuh or Splunk.
-
-## Dashboard
-
 <p align="center">
-  <img
-    src="https://github.com/user-attachments/assets/5500c174-bcee-47cd-b401-4c1589a884bb"
-    alt="Greywatch SIEM Dashboard"
-    width="100%"
-  />
+  <img src="assets/logo.svg" width="72" alt="Greywatch">
 </p>
 
-## Security model
+<h1 align="center">Greywatch</h1>
 
-Greywatch is single-operator, self-hosted software for a single host. It runs one SQLite database in WAL mode with a single writer; it is not multi-tenant and is not a Splunk or Wazuh replacement. There is no alert delivery yet. Webhook and email delivery are planned for v0.2.1.
+<p align="center">
+  <em>Someone is always trying the door. See when they do.</em>
+</p>
 
-- **Dashboard access:** One shared credential through Caddy basic auth. Caddy terminates TLS and injects the API token server-side, so the browser never sees the token.
-- **Agent ingestion:** Per-agent ingest keys (`gw_...`), revocable and rotatable, restricted to `POST /api/v1/events/ingest`.
-- **Backend network:** Bound to loopback only; TLS is terminated at Caddy.
+<p align="center">
+  <img src="https://img.shields.io/github/stars/AnuragR3k/greywatch?style=flat-square&color=111111&label=stars" alt="Stars">
+  <img src="https://img.shields.io/github/v/release/AnuragR3k/greywatch?style=flat-square&color=111111&label=release" alt="Release">
+  <img src="https://img.shields.io/badge/python-3.14-111111?style=flat-square" alt="Python 3.14">
+  <img src="https://img.shields.io/badge/tests-1%2C112%20passing-111111?style=flat-square" alt="1112 tests passing">
+  <img src="https://img.shields.io/badge/license-MIT-111111?style=flat-square" alt="MIT license">
+</p>
+
+<p align="center">
+  <img src="frontend/public/dashboard-preview.webp" width="880" alt="Greywatch dashboard: KPI tiles, event-volume chart, activity heatmap, recent alerts, and the triage queue.">
+</p>
+
+---
+
+You know the alert. Three failed logins at 02:00 from somewhere you have never seen. By morning it is forty.
+
+Greywatch watches the door for you: it collects Linux authentication and network telemetry, runs detection rules over it, and gives you one focused console to investigate and resolve what fired. FastAPI and SQLite behind a React dashboard, built to run on a single host.
+
+You deploy it, point it at the journal and Suricata, and go to bed.
 
 ## What it does
 
-- Ingests log lines over an HTTP API and normalizes them into events.
-- Detects SSH brute-force attempts and raises alerts with the evidence attached.
+- Ingests log lines over an HTTP API and normalizes them into one event model.
 - Reads authentication events (SSH, PAM, sudo) from the systemd journal.
 - Reads Suricata `eve.json` (alerts, DNS, HTTP, TLS, flow).
-- Lets you search events, open an alert, see the raw logs behind it, and resolve it.
+- Runs seven detection rules plus one correlation rule, with the raw evidence attached to every alert.
+- Delivers alerts to webhooks and email, with retries, a durable outbox, and a delivery log.
+- Lets you search events, open an alert, read the exact raw logs behind it, and resolve it.
 
 ## How it fits together
 
@@ -48,16 +55,11 @@ journal / eve.json / HTTP
     React dashboard
 ```
 
-Backend is FastAPI + SQLite, frontend is React + Vite. Everything runs on one machine.
+Everything runs on one machine. One SQLite database in WAL mode with a single writer. No message queue, no Postgres, no cloud account.
 
 ## Quick start
 
-**Requirements:**
-- Linux
-- Python 3.14+ (CI-tested); untested below 3.12
-- Node.js `^20.19.0 || >=22.12.0`
-
-### Installation
+**Requirements:** Linux, Python 3.14+ (CI-tested; untested below 3.12), Node.js `^20.19.0 || >=22.12.0`.
 
 ```bash
 git clone https://github.com/AnuragR3k/greywatch.git
@@ -75,17 +77,15 @@ npm install
 npm run dev
 ```
 
-Check the API is up:
+Check the API is up, then open the URL Vite prints:
 
 ```bash
 curl http://127.0.0.1:8000/health
 ```
 
-Then open the URL Vite prints.
+### Try it without Suricata
 
-### Try it with sample data
-
-No Suricata installation is needed. There's a sample `eve.json` in `sample-logs/`:
+There's a sample `eve.json` in `sample-logs/`. No Suricata install needed:
 
 ```bash
 GREYWATCH_SURICATA_EVE_PATH=$(pwd)/sample-logs/eve.json \
@@ -115,38 +115,71 @@ Both collectors are off by default.
 | `PORT_SCAN` | T1046 | One source contacts 15+ distinct destination ports within 5 minutes (Suricata flow records) |
 | `PAM_AUTH_FAILURE_BURST` | T1110 | 5+ non-sudo PAM authentication failures for one account within 5 minutes |
 
-The `SSH_BRUTE_FORCE_THEN_SUCCESS` correlation rule (T1110 / T1078) raises an
-*incident* when a brute-force burst is followed by a successful login from the
-same source.
+The `SSH_BRUTE_FORCE_THEN_SUCCESS` correlation rule (T1110 / T1078) raises an *incident* when a brute-force burst is followed by a successful login from the same source.
 
-Rule definitions live in `rules/` (reference table) and are implemented by the
-registry in `backend/app/rules.py`, which drives detection, alert evidence, and
-retention protection from one definition per rule.
+Rule definitions live in `rules/` (reference table) and are implemented by the registry in `backend/app/rules.py`, which drives detection, alert evidence, and retention protection from one definition per rule.
+
+## Security model
+
+Greywatch is single-operator, self-hosted software for a single host. It is not multi-tenant and not a Splunk or Wazuh replacement.
+
+- **Dashboard access:** one shared credential through Caddy basic auth. Caddy terminates TLS and injects the API token server-side, so the browser never sees the token.
+- **Agent ingestion:** per-agent ingest keys (`gw_...`), revocable and rotatable, restricted to `POST /api/v1/events/ingest`.
+- **Backend network:** bound to loopback only; TLS is terminated at Caddy.
+- **Local mode:** with no token configured, only loopback peers are accepted. Forwarded headers are never trusted.
+- **Retention:** event pruning is off by default; when enabled, incident-linked events and open-alert evidence are never deleted.
 
 ## Tests
 
 ```bash
-python -m pytest backend/tests -q     # Backend
-cd frontend && npm run lint && npm run build
+python -m pytest backend/tests -q              # 1,112 backend tests
+cd frontend && npm run lint && npm run build   # lint + production build
+cd frontend && npm run test:e2e                # 15 Playwright end-to-end tests
 ```
 
-CI runs the same checks on every push. The tests use synthetic Suricata records. I haven't yet run it against a live Suricata instance.
+CI runs the same checks on every push. The Suricata tests use synthetic records; Greywatch has not yet been run against a live Suricata instance.
 
 ## Known limitations
 
 - Detection rules are hand-written Python (no rule DSL); adding one no longer requires a new branch in the alert-detail path.
 - Single-writer SQLite; one host; WAL mode with `busy_timeout=5000`.
 - Suricata `alert` records raise `SURICATA_ALERT` and `flow` records can raise `PORT_SCAN`; DNS/HTTP/TLS are stored as context only.
+- The dashboard credential is one shared secret for all operators (accepted beta risk).
 - Tested on Fedora so far.
 
 ## Roadmap
 
 - [x] More Linux detection rules (sudo abuse, new user created, port scans) mapped to MITRE ATT&CK.
+- [x] Webhook and email alert delivery with retries and a delivery log.
+- [x] Collector health in the dashboard.
 - [ ] End-to-end test against live Suricata traffic.
 - [ ] Docker Compose setup.
 - [ ] GeoIP / IP reputation on source addresses.
-- [ ] Collector health in the dashboard.
+
+## FAQ
+
+**Does it need Docker?**
+No. Python, Node to build the frontend, one SQLite file. Docker Compose is on the roadmap, not required.
+
+**Does it need a cloud account or an external database?**
+No. Everything lives in `data/greywatch.db` on the host. Backups are file copies; retention is a CLI you can cron.
+
+**Is it production-ready?**
+No. It is under active development: single-operator, single-host, one shared dashboard credential. Use it on a box you control while it matures.
+
+**Can it watch more than one host?**
+Agents can push events over HTTP with their own ingest keys, but the design target is one host per instance. Need a fleet? Look at Wazuh.
+
+**Why SQLite and not Postgres?**
+One host, one writer, WAL mode, zero operations. The backup, migration, and retention tooling is built around it. Postgres only becomes interesting at multi-host scale.
+
+**Why "Greywatch"?**
+Grey is the colour of the log lines at 3 a.m. Somebody should be watching them.
 
 ## Contributing
 
-Issues and PRs are welcome. For anything big, open an issue first. Please run the tests before sending a PR.
+Issues and PRs are welcome. For anything big, open an issue first. Run the tests before sending a PR.
+
+## License
+
+[MIT](LICENSE). The shortest license that works.
