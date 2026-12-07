@@ -776,3 +776,22 @@ agent's job; then decide on push/PR.
 **Remaining work:**
 - Push branch and open PR
 - Merge to main after review
+
+## 2026-12-06 — v0.2.1 merged to main
+
+**Agent:** main (final)
+
+**Event:** PR #14 merged (commit b30074b)
+
+**Merge details:**
+- PR: https://github.com/AnuragR3k/greywatch/pull/14
+- Merged at: 2026-12-06T14:57:31Z
+- Merge commit: b30074b18e4532bf360a78be9e4117a8f0db629d
+
+**Final state:**
+- `main` at b30074b (fast-forward from 2858414)
+- Feature branch deleted locally and remotely
+- All 38 changed files in main
+- 1991 insertions, 1654 deletions
+
+**v0.2.1 complete.**

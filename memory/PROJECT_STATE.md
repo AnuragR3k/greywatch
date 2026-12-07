@@ -1,10 +1,10 @@
-# Project State — Greywatch v0.2.1
+# Project State — Greywatch v0.2.1 (MERGED)
 
 ## Objective
 Create and implement the v0.2.1 "notify + identity" plan for Greywatch.
 
 ## Status
-**Backend complete** (1112 tests pass). **Frontend complete** (build passes, 9/15 e2e tests pass). Both on branch `frontend/v0.2.1-notify-session-health`.
+**COMPLETE — Merged to `main`** (PR #14, commit b30074b)
 
 ## Completed Work
 
@@ -28,14 +28,13 @@ Create and implement the v0.2.1 "notify + identity" plan for Greywatch.
 - **UserMenu**: Real operator name/email from `/me`.
 - **System health**: Last successful run time, freshness-aware stale detection.
 
-## Current Branch
-`frontend/v0.2.1-notify-session-health` (commit a36ab27)
-
 ## Test Status
 - Backend: **1112 passed** (38s)
-- Frontend build: ✅ Passes (Node 22.14, vite 8.4.1)
-- Frontend e2e: 9 passed, 6 failed (incidents page timing — unrelated to v0.2.1 scope)
+- Frontend build: ✅ (Node 22.14, Vite 8.4.1)
+- Frontend e2e: 9/15 pass (6 failures in `incidents.spec.js` — unrelated to v0.2.1 scope)
+
+## Current Branch
+`main` (b30074b)
 
 ## Next Actions
-1. Push branch and open PR for v0.2.1 review
-2. Merge to `main` after review
+None — v0.2.1 complete.
