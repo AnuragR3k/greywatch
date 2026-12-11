@@ -1,0 +1,35 @@
+title: DNS Lookup Of Tor Gateways Or DNS Tunneling Services
+id: c8eeb64f-9cad-4753-bc39-7201ff239992
+status: test
+description: >-
+  A host resolved a Tor2web gateway, an .onion name, or a well-known DNS
+  tunneling / out-of-band interaction service. Malware uses these to reach
+  hidden infrastructure or exfiltrate over DNS.
+references:
+    - https://attack.mitre.org/techniques/T1090/003/
+    - https://attack.mitre.org/techniques/T1071/004/
+author: Anurag Raghatwan
+date: 2026-12-11
+tags:
+    - attack.command-and-control
+    - attack.t1090.003
+    - attack.t1071.004
+logsource:
+    category: dns
+detection:
+    selection:
+        query|endswith:
+            - '.onion'
+            - '.onion.to'
+            - '.onion.ws'
+            - '.onion.ly'
+            - '.tor2web.org'
+            - '.oast.fun'
+            - '.oast.pro'
+            - '.interact.sh'
+            - '.dnslog.cn'
+            - '.burpcollaborator.net'
+    condition: selection
+falsepositives:
+    - Security teams running out-of-band testing
+level: high

@@ -1,0 +1,40 @@
+title: Sudo Command Matching A Known GTFOBins Shell Escape
+id: f5ab09b0-2e61-44aa-8e2d-50c0e61d885c
+status: test
+description: >-
+  sudo ran a binary with arguments that are a documented way to spawn a
+  shell (GTFOBins). Typical when a user may sudo one "harmless" tool and
+  abuses it to become root.
+references:
+    - https://gtfobins.github.io/
+    - https://attack.mitre.org/techniques/T1548/003/
+author: Anurag Raghatwan
+date: 2026-12-11
+tags:
+    - attack.privilege-escalation
+    - attack.t1548.003
+logsource:
+    product: linux
+    service: sudo
+detection:
+    selection:
+        raw_message|contains:
+            - 'find . -exec /bin/sh'
+            - '-exec /bin/sh'
+            - "vim -c ':!/bin/sh'"
+            - "vi -c ':!/bin/sh'"
+            - 'awk BEGIN {system("/bin/sh")}'
+            - "awk 'BEGIN {system(\"/bin/sh\")}'"
+            - 'python -c import pty'
+            - 'python3 -c import pty'
+            - 'perl -e exec "/bin/sh"'
+            - 'less /etc/profile'
+            - 'tar -cf /dev/null /dev/null --checkpoint=1 --checkpoint-action=exec='
+            - 'zip /tmp/'
+            - 'nmap --interactive'
+            - "git -p help config"
+            - 'env /bin/sh'
+    condition: selection
+falsepositives:
+    - Rare; the argument patterns are specific to shell escapes
+level: high
