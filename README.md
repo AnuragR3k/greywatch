@@ -20,7 +20,7 @@
   <img src="docs/images/demo.gif" width="880" alt="Demo: an SSH password spray from a blocklisted IP raises a built-in and a Sigma alert, a login from a Tor exit node raises a critical alert, and the alert drawer shows the source's country, network, reputation, history and the exact raw log lines.">
 </p>
 
-<p align="center"><sub>Recorded from the real console with <code>scripts/record_demo.sh</code>: a scripted attack replayed through the ingest API.</sub></p>
+<p align="center"><sub>A scripted attack replayed through the ingest API, captured from the real console and edited with <a href="https://github.com/webadderallorg/Recordly">Recordly</a> (auto zoom, cursor, frame) by <code>scripts/record_demo.sh</code>. <a href="docs/images/demo.mp4">Full-quality MP4</a>.</sub></p>
 
 ---
 

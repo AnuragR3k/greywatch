@@ -90,17 +90,22 @@ export function OverviewPage() {
     return stamps.length ? new Date(Math.max(...stamps)) : null
   }, [healthUpdated, eventsUpdated, alertsUpdated, journalUpdated, suricataUpdated])
 
+  // The 24h windows end at the later of this page's clock and the last events
+  // fetch: the global top-bar refresh refetches data without going through
+  // refreshAll, and events that arrived after `now` must still be counted.
+  const windowEnd = Math.max(now, eventsUpdated ? eventsUpdated.getTime() : 0)
+
   const facts = useMemo(() => eventFacts(events.data), [events.data])
-  const windows = useMemo(() => eventWindows(events.data, now), [events.data, now])
-  const failures = useMemo(() => authFailures(events.data, now), [events.data, now])
-  const failureWindows = useMemo(() => authFailureWindows(events.data, now), [events.data, now])
+  const windows = useMemo(() => eventWindows(events.data, windowEnd), [events.data, windowEnd])
+  const failures = useMemo(() => authFailures(events.data, windowEnd), [events.data, windowEnd])
+  const failureWindows = useMemo(() => authFailureWindows(events.data, windowEnd), [events.data, windowEnd])
   const stats = useMemo(() => alertStats(alerts.data), [alerts.data])
 
   const metrics = [
     {
       label: 'Events · 24h',
       icon: Activity,
-      metric: metric(events, (data) => eventWindows(data, now).current),
+      metric: metric(events, (data) => eventWindows(data, windowEnd).current),
       note: `${facts.hosts} host${facts.hosts === 1 ? '' : 's'} reporting`,
       delta: windows.delta,
       href: dashboardHref('/dashboard/events', { range: '24h' }),
@@ -117,7 +122,7 @@ export function OverviewPage() {
     {
       label: 'Failed logins · 24h',
       icon: KeyRound,
-      metric: metric(events, (data) => authFailures(data, now).total),
+      metric: metric(events, (data) => authFailures(data, windowEnd).total),
       note: `${failures.sourceCount} source IP${failures.sourceCount === 1 ? '' : 's'}`,
       delta: failureWindows.delta,
       href: dashboardHref('/dashboard/events', { type: 'Auth failure', range: '24h' }),
@@ -206,7 +211,7 @@ export function OverviewPage() {
             loading={events.loading}
             error={events.error}
             onRetry={events.refetch}
-            now={now}
+            now={windowEnd}
           />
         </div>
 
