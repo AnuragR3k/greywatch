@@ -1,0 +1,31 @@
+title: Successful SSH Login From A Blocklisted Or Tor Address
+id: 1dcda0fc-b237-4c1f-a035-3477105cd86d
+status: stable
+description: >-
+  An SSH session authenticated from an address on a threat-intel blocklist
+  (FireHOL, Spamhaus DROP, blocklist.de) or a Tor exit node. A failed login
+  from such an address is routine internet noise; a successful one usually
+  means a stolen credential or key is being used.
+references:
+    - https://attack.mitre.org/techniques/T1078/
+    - https://iplists.firehol.org/
+author: Anurag Raghatwan
+date: 2026-12-11
+tags:
+    - attack.initial-access
+    - attack.t1078
+    - attack.t1090.003
+logsource:
+    product: linux
+    service: sshd
+detection:
+    selection_login:
+        event_type: ssh_login_success
+    selection_listed:
+        source_listed: true
+    selection_tor:
+        source_tor: true
+    condition: selection_login and (selection_listed or selection_tor)
+falsepositives:
+    - Administrators deliberately connecting over Tor
+level: critical

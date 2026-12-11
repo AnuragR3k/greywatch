@@ -4,3 +4,4 @@ httpx==0.28.1
 pytest==9.1.1
 cryptography==51.0.1
 pyyaml==6.0.4
+maxminddb==3.3.0

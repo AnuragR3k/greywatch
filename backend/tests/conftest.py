@@ -139,3 +139,13 @@ def _isolate_sigma_rules(monkeypatch):
     yield
     sigma._engine = None
     rules.unregister_prefix(sigma.RULE_PREFIX)
+
+
+@pytest.fixture(autouse=True)
+def _isolate_intel():
+    """Forget any loaded GeoIP/blocklist store so tests never share intel data."""
+    from backend.app import intel
+
+    intel.reset()
+    yield
+    intel.reset()

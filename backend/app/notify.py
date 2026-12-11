@@ -56,7 +56,7 @@ from email.message import EmailMessage
 from pathlib import Path
 from typing import Any, Callable, Iterable, Mapping
 
-from . import egress, secret_box
+from . import egress, intel, secret_box
 
 logger = logging.getLogger("greywatch.notify")
 
@@ -589,7 +589,15 @@ def _alert_snapshot(alert: Mapping[str, Any]) -> dict[str, Any]:
         "created_at",
         "last_triggered_at",
     )
-    return {key: alert.get(key) for key in keys}
+    snapshot = {key: alert.get(key) for key in keys}
+    # Where the source is, who owns it, and whether it is on a blocklist, so a
+    # receiver (chat, ticketing, SOAR) can triage without calling back.
+    try:
+        snapshot["source_intel"] = intel.compact(alert.get("source_ip"))
+    except Exception:  # pragma: no cover - enrichment must never block delivery
+        logger.exception("intel enrichment failed for alert %s", alert.get("id"))
+        snapshot["source_intel"] = None
+    return snapshot
 
 
 def _build_payload(

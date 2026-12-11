@@ -52,6 +52,7 @@ fields) makes the rule *skipped*, never half-applied.
 from __future__ import annotations
 
 import argparse
+import contextvars
 import fnmatch
 import ipaddress
 import json
@@ -176,6 +177,23 @@ EVE_OBJECTS = frozenset(
      "mqtt", "http2", "tftp", "nfs", "ja3", "ja4"}
 )
 
+#: Source-IP enrichment fields (backend.app.intel), usable on any event that
+#: has a source IP. Rules using them are flagged ``requires_intel``.
+INTEL_FIELDS = {
+    "source_country": "country_code",
+    "source_country_code": "country_code",
+    "source_country_name": "country",
+    "source_asn": "asn",
+    "source_as_org": "as_org",
+    "source_lists": "lists",
+    "source_tor": "tor",
+    "source_listed": "listed",
+    "source_scope": "scope",
+}
+
+#: Field kinds seen while compiling the current rule.
+_compile_kinds: contextvars.ContextVar[set | None] = contextvars.ContextVar("_compile_kinds", default=None)
+
 _FIELD_PATH = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.\-]*$")
 _SYSLOG_TAG = re.compile(
     r"(?:^|\s)(?P<program>[A-Za-z0-9_.\-/()]+?)(?:\[\d+\])?:\s"
@@ -203,6 +221,11 @@ def canonical_field(name: str, *, network: bool) -> tuple[str, Any]:
     Raises :class:`SigmaError` for fields Greywatch events never carry.
     """
     lowered = name.lower()
+    if lowered in INTEL_FIELDS:
+        kinds = _compile_kinds.get()
+        if kinds is not None:
+            kinds.add("intel")
+        return "intel", INTEL_FIELDS[lowered]
     if lowered in EVENT_FIELDS:
         return "event", lowered
     if lowered in FIELD_ALIASES:
@@ -223,7 +246,7 @@ def canonical_field(name: str, *, network: bool) -> tuple[str, Any]:
 class EventView:
     """Read-only, lazily computed field access over one normalized event."""
 
-    __slots__ = ("event", "_eve", "_program")
+    __slots__ = ("event", "_eve", "_program", "_intel")
 
     _UNSET = object()
 
@@ -231,6 +254,7 @@ class EventView:
         self.event = event
         self._eve: Any = EventView._UNSET
         self._program: Any = EventView._UNSET
+        self._intel: Any = EventView._UNSET
 
     @property
     def event_type(self) -> str:
@@ -266,9 +290,26 @@ class EventView:
             self._eve = parsed if isinstance(parsed, dict) else None
         return self._eve
 
+    def intel(self) -> dict | None:
+        if self._intel is EventView._UNSET:
+            from . import intel
+
+            try:
+                self._intel = intel.compact(self.event.get("source_ip"))
+            except Exception:  # enrichment must never break matching
+                logger.exception("intel lookup failed during Sigma evaluation")
+                self._intel = None
+        return self._intel
+
     def values(self, resolved: tuple[str, Any]) -> list[Any]:
         """Return every value the field has on this event (possibly empty)."""
         kind, target = resolved
+        if kind == "intel":
+            info = self.intel()
+            value = None if info is None else info.get(target)
+            if target == "lists":
+                return [item["id"] for item in (value or [])]
+            return [] if value is None or value == "" else [value]
         if kind == "event":
             value = self.program if target == "program" else self.event.get(target)
             return [] if value is None or value == "" else [_cap(value)]
@@ -928,6 +969,7 @@ class SigmaRule:
     timeframe: timedelta | None
     group_resolved: tuple[str, Any] | None = None
     field_resolved: tuple[str, Any] | None = None
+    requires_intel: bool = False
 
     def matches(self, view: EventView) -> bool:
         return self.logsource.applies(view) and self.matcher(view)
@@ -948,12 +990,24 @@ class SigmaRule:
             "logsource": self.logsource.label,
             "aggregation": self.aggregation.describe() if self.aggregation else None,
             "timeframe_seconds": int(self.timeframe.total_seconds()) if self.timeframe else None,
+            "requires_intel": self.requires_intel,
             "file": str(self.path),
         }
 
 
 def compile_rule(document: Any, path: Path) -> SigmaRule:
     """Compile one Sigma YAML document. Raises :class:`SigmaError`."""
+    kinds: set[str] = set()
+    token = _compile_kinds.set(kinds)
+    try:
+        rule = _compile_rule(document, path)
+    finally:
+        _compile_kinds.reset(token)
+    rule.requires_intel = "intel" in kinds
+    return rule
+
+
+def _compile_rule(document: Any, path: Path) -> SigmaRule:
     if not isinstance(document, Mapping):
         raise SigmaError("document is not a mapping")
     if "correlation" in document:

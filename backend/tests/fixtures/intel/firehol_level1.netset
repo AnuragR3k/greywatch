@@ -1,0 +1,8 @@
+#
+# firehol_level1 (test fixture, same format as the real list)
+#
+# This File Date  : Thu Dec 10 07:05:21 UTC 2026
+#
+10.0.0.0/8
+45.155.205.0/24
+203.0.113.0/24

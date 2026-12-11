@@ -25,3 +25,6 @@ dist/
 
 # At-rest encryption key for webhook secrets (created next to the database)
 greywatch-secret.key
+
+# Downloaded GeoIP databases and blocklists (scripts/intel_fetch.py)
+/data/intel/
