@@ -269,7 +269,7 @@ def test_webhook_timeout_retries_then_succeeds(db):
 def test_unroutable_target_does_not_delay_or_lose_ingestion(db):
     notify.create_target(
         {"name": "down", "type": "webhook",
-         "webhook": {"url": "http://10.255.255.1:9/hook"}}
+         "webhook": {"url": "https://unreachable.example.test:9/hook"}}
     )
 
     started = time.monotonic()
