@@ -1,8 +1,8 @@
 // Settings — reports live configuration state exposed by the API and documents
 // the trust boundary. There is no remote settings API; nothing here is editable.
 
-import { Server, Settings as SettingsIcon, ShieldCheck } from 'lucide-react'
-import { useHealth, useJournalStatus, useSuricataStatus } from '@/hooks/useTelemetry'
+import { Globe2, Server, Settings as SettingsIcon, ShieldCheck } from 'lucide-react'
+import { useHealth, useIntelStatus, useJournalStatus, useSuricataStatus } from '@/hooks/useTelemetry'
 import { Panel, PanelHeader, RefreshButton } from '@/components/ui/Panel'
 import { Badge } from '@/components/ui/Badge'
 
@@ -27,6 +27,7 @@ export function SettingsPage() {
   const health = useHealth()
   const journal = useJournalStatus()
   const suricata = useSuricataStatus()
+  const intel = useIntelStatus()
 
   const apiBadge = health.error
     ? { tone: 'unavailable', label: 'Unavailable' }
@@ -76,6 +77,57 @@ export function SettingsPage() {
             hint="GREYWATCH_SURICATA_ENABLED"
           />
           <Row label="EVE path" value={suricata.data?.eve_path || '—'} hint="GREYWATCH_SURICATA_EVE_PATH" />
+        </div>
+      </Panel>
+
+      <Panel className="xl:col-span-2">
+        <PanelHeader
+          title="Threat intel"
+          subtitle={`GeoIP, ASN and blocklists from ${intel.data?.directory || 'the intel directory'} (GET /api/v1/intel/status)`}
+          icon={Globe2}
+        />
+        <div className="p-4">
+          {intel.loading && !intel.data ? (
+            <Skeleton className="h-20 w-full" />
+          ) : intel.error && !intel.data ? (
+            <Row label="Status" tone="unavailable" value="Unavailable" hint={describeApiError(intel.error)} />
+          ) : (
+            <>
+              <Row
+                label="GeoIP"
+                tone={intel.data?.geo ? 'healthy' : 'disabled'}
+                value={intel.data?.geo ? `${intel.data.geo.type} · ${intel.data.geo.build_date}` : 'Not installed'}
+                hint={intel.data?.geo ? intel.data.geo.file : 'Run python3 scripts/intel_fetch.py to download DB-IP Lite (free, no account), or drop a GeoLite2 .mmdb file in the intel directory.'}
+              />
+              <Row
+                label="ASN"
+                tone={intel.data?.asn ? 'healthy' : 'disabled'}
+                value={intel.data?.asn ? `${intel.data.asn.type} · ${intel.data.asn.build_date}` : 'Not installed'}
+                hint={intel.data?.asn?.file}
+              />
+              <Row
+                label="Blocklists"
+                tone={intel.data?.lists?.length ? 'healthy' : 'disabled'}
+                value={intel.data?.lists?.length ? `${intel.data.lists.length} loaded` : 'None loaded'}
+                hint={intel.data?.lists?.length
+                  ? intel.data.lists.map((list) => `${list.label}: ${list.entries.toLocaleString()} ${list.entries === 1 ? 'entry' : 'entries'}`).join(' · ')
+                  : 'FireHOL Level 1, Tor exit nodes and blocklist.de SSH are fetched by scripts/intel_fetch.py. Files are picked up within a minute, no restart needed.'}
+              />
+              {intel.data?.errors?.length > 0 && (
+                <Row label="Problems" tone="degraded" value={`${intel.data.errors.length}`} hint={intel.data.errors.join(' · ')} />
+              )}
+              {intel.data?.attribution?.length > 0 && (
+                <p className="pt-3 text-[13px] text-text-muted">
+                  {intel.data.attribution.map((item, index) => (
+                    <span key={item.url}>
+                      {index > 0 && ' · '}
+                      <a href={item.url} target="_blank" rel="noreferrer" className="underline decoration-dotted hover:text-text-secondary">{item.text}</a>
+                    </span>
+                  ))}
+                </p>
+              )}
+            </>
+          )}
         </div>
       </Panel>
 

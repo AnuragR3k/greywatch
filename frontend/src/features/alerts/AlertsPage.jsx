@@ -18,6 +18,7 @@ import { formatCompact } from '@/lib/format/datetime'
 import { SEVERITY_ORDER, alertNetworkSummary, alertRuleLabel, alertSearchText, formatHost, isSuricataAlert, normalizeSeverity } from '@/lib/format/telemetry'
 import { AlertDetailDrawer } from './AlertDetailDrawer'
 import { readHashQuery } from '@/app/hashQuery'
+import { IntelInline } from '@/features/intel/IpIntel'
 
 const PAGE_SIZE = 25
 const STATUS_OPTIONS = [
@@ -171,7 +172,10 @@ export function AlertsPage() {
                         <div className="max-w-[26rem] truncate font-medium text-text-primary" title={alert.title}>{alert.title || alertRuleLabel(alert.rule_id)}</div>
                         <div className="truncate text-[14px] text-text-muted">{alertRuleLabel(alert.rule_id)}</div>
                       </td>
-                      <td className="hidden px-3 py-3 lg:table-cell"><span className="font-mono text-[15px] text-text-secondary">{net || '—'}</span></td>
+                      <td className="hidden px-3 py-3 lg:table-cell">
+                        <span className="font-mono text-[15px] text-text-secondary">{net || '—'}</span>
+                        <IntelInline intel={alert.source_intel} />
+                      </td>
                       <td className="px-3 py-3"><SeverityBadge severity={alert.severity || 'unknown'} /></td>
                       <td className="px-3 py-3 font-mono text-[14px] text-text-secondary">{alert.event_count ?? '—'}</td>
                       <td className="px-3 py-3"><StatusBadge status={alert.status || 'unknown'} /></td>

@@ -34,6 +34,7 @@ import {
   fetchNotificationDeliveries,
   sendTestNotification,
   fetchRules,
+  fetchIntelStatus,
   reloadRules,
 } from '@/lib/api/endpoints'
 
@@ -156,6 +157,11 @@ export function useNotificationDeliveries(targetId, { pageSize = 10, page = 1 } 
 }
 
 /* ----------------------------------------------------------- detection rules */
+
+/** Loaded GeoIP / ASN databases and blocklists, with required attribution. */
+export function useIntelStatus() {
+  return useResource((o = {}) => fetchIntelStatus({ signal: o.signal }), 'intel:status')
+}
 
 /** Built-in and Sigma detection rules, plus Sigma files that were skipped. */
 export function useRules() {

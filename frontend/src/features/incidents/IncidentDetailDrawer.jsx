@@ -12,6 +12,7 @@ import { Skeleton } from '@/components/ui/Skeleton'
 import { describeApiError } from '@/lib/api/errors'
 import { formatDateTime } from '@/lib/format/datetime'
 import { categorizeEvent, eventPreview, eventSourceLabel, eventSourceTone, incidentRuleLabel } from '@/lib/format/telemetry'
+import { SourceIntelPanel } from '@/features/intel/IpIntel'
 
 export function IncidentDetailDrawer({ incidentId, onClose, onStatusChange }) {
   const { data, loading, error, refetch } = useIncidentDetail(incidentId)
@@ -98,6 +99,8 @@ export function IncidentDetailDrawer({ incidentId, onClose, onStatusChange }) {
             { label: 'Created at', value: incident.created_at, mono: true },
             { label: 'Resolved at', value: incident.closed_at, mono: true },
           ]} />
+
+          <SourceIntelPanel ip={incident.source_ip} intel={incident.source_intel} history={incident.source_history} />
 
           <div>
             <div className="mb-2 flex items-center justify-between">

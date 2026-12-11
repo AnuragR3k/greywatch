@@ -296,3 +296,8 @@ export function fetchRules(options = {}) {
 export function reloadRules(options = {}) {
   return post(API_PATHS.rulesReload, {}, options)
 }
+
+/* GET /api/v1/intel/status -> { enabled, geo, asn, lists[], attribution[] } */
+export function fetchIntelStatus(options = {}) {
+  return get(API_PATHS.intelStatus, options)
+}

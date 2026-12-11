@@ -23,6 +23,7 @@ import { describeApiError } from '@/lib/api/errors'
 import { formatCompact } from '@/lib/format/datetime'
 import { SEVERITY_ORDER, incidentRuleLabel, incidentSearchText } from '@/lib/format/telemetry'
 import { IncidentDetailDrawer } from './IncidentDetailDrawer'
+import { IntelInline } from '@/features/intel/IpIntel'
 
 const PAGE_SIZE = 25
 const STATUS_OPTIONS = [
@@ -231,6 +232,7 @@ export function IncidentsPage() {
                     </td>
                     <td className="hidden px-3 py-3 lg:table-cell">
                       <span className="font-mono text-[15px] text-text-secondary">{incident.source_ip || '—'}</span>
+                      <IntelInline intel={incident.source_intel} />
                     </td>
                     <td className="px-3 py-3">
                       <SeverityBadge severity={incident.severity || 'unknown'} />
