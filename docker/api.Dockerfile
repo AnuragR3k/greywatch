@@ -21,6 +21,8 @@ COPY backend/requirements.txt backend/requirements.txt
 RUN pip install -r backend/requirements.txt
 
 COPY backend/app backend/app
+# Bundled Sigma rule pack (Greywatch rules + vendored SigmaHQ rules).
+COPY rules/sigma rules/sigma
 COPY scripts/gw_migrate scripts/gw_db_backup.py scripts/
 
 USER greywatch

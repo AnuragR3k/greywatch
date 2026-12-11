@@ -28,6 +28,10 @@ services:
       GREYWATCH_OPERATOR_NAME: ${GREYWATCH_OPERATOR_NAME:-Operator}
       GREYWATCH_WEBHOOK_URL: ${GREYWATCH_WEBHOOK_URL:-}
       GREYWATCH_WEBHOOK_SECRET: ${GREYWATCH_WEBHOOK_SECRET:-}
+      # Sigma rules: the bundled pack at /app/rules/sigma is loaded by default.
+      # To add your own, mount a directory and list both, separated by ':'.
+      GREYWATCH_SIGMA_ENABLED: ${GREYWATCH_SIGMA_ENABLED:-1}
+      GREYWATCH_SIGMA_RULES_DIR: ${GREYWATCH_SIGMA_RULES_DIR:-/app/rules/sigma}
       # Optional: replay Suricata's eve.json (mount it at /logs/eve.json).
       GREYWATCH_SURICATA_ENABLED: ${GREYWATCH_SURICATA_ENABLED:-0}
       GREYWATCH_SURICATA_EVE_PATH: /logs/eve.json

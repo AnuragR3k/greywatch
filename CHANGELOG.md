@@ -7,6 +7,44 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added — Sigma rule support
+
+- **Native Sigma engine** (`backend/app/sigma.py`): compiles Sigma YAML
+  in-process and runs it in the ingest transaction alongside the built-in
+  rules. Supports maps, keyword lists, the `contains`/`startswith`/`endswith`/
+  `all`/`re`/`cidr`/`gt*`/`lt*`/`exists`/`cased` modifiers, full condition
+  grammar (`1 of`, `all of them`, parentheses, `not`), and
+  `| count([field]) [by group] <op> N` aggregation over `timeframe`, measured in
+  event time across ingest batches.
+- **Honest loading:** every file is either loaded or skipped with a reason
+  (uncollected telemetry, unknown field, unsupported feature). A rule is never
+  loaded if it could silently never fire.
+- **Field mapping** from common Sigma/ECS/Windows names to Greywatch fields,
+  and from Sigma network fields (`query`, `cs-uri-query`, `c-useragent`, `sni`
+  ...) to Suricata EVE JSON.
+- **Exact evidence:** migration v6 adds `alert_evidence` (matched event ids per
+  alert) and `sigma_matches` (aggregation windows). Alert detail and retention
+  protection read them; evidence survives rule removal.
+- **Raw log lines:** lines no parser recognizes are checked against the loaded
+  rules and stored as `linux_log` events only when a rule matches, so SigmaHQ's
+  keyword-based Linux rules work without filling the event store with noise.
+- **142 bundled rules:** 8 Greywatch rules (`rules/sigma/greywatch/`) and 134
+  SigmaHQ rules (`rules/sigma/sigmahq/`, DRL 1.1) refreshed by
+  `scripts/sigma_sync.py`.
+- **API:** `GET /api/v1/rules`, `POST /api/v1/rules/reload` (audited as
+  `sigma_rules_reloaded`).
+- **Console:** Settings → Detection rules lists built-in and Sigma rules with
+  ATT&CK links, open alerts, search/filter, reload, and the skipped files with
+  reasons. Sigma alerts are labelled `Sigma · <RULE>`.
+- **CLI:** `python -m backend.app.sigma validate [--strict]` and
+  `python -m backend.app.sigma test <rules> <log>` replay auth logs or
+  `eve.json` offline.
+- **CI:** strict validation of the bundled pack, offline replay of the sample
+  logs, and the compose smoke test now checks rules load and fire in the
+  container.
+- New dependency: `pyyaml`. New settings: `GREYWATCH_SIGMA_ENABLED`,
+  `GREYWATCH_SIGMA_RULES_DIR`.
+
 ### Security
 
 - **Webhook SSRF fixed (NOTIFY-001).** Webhook URLs must be `https` and point to
