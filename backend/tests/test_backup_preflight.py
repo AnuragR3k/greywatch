@@ -575,9 +575,9 @@ class TestRunnerPreflight:
 
         result = migrate(str(db), dry_run=False)
 
-        assert result["applied"] == 5
+        assert result["applied"] == 6
         assert inspect_path(db).state == DatabaseState.CURRENT
-        assert _ledger_versions(db) == [1, 2, 3, 4, 5]
+        assert _ledger_versions(db) == [1, 2, 3, 4, 5, 6]
 
     def test_valid_backup_allows_migration(self, tmp_path, monkeypatch):
         db = _fresh_db(tmp_path / "db.sqlite")
@@ -588,9 +588,9 @@ class TestRunnerPreflight:
 
         result = migrate(str(db), dry_run=False)
 
-        assert result["applied"] == 5
+        assert result["applied"] == 6
         assert inspect_path(db).state == DatabaseState.CURRENT
-        assert _ledger_versions(db) == [1, 2, 3, 4, 5]
+        assert _ledger_versions(db) == [1, 2, 3, 4, 5, 6]
 
     def test_wal_mode_backup_is_accepted(self, tmp_path, monkeypatch):
         db = _fresh_db(tmp_path / "db.sqlite")
@@ -616,7 +616,7 @@ class TestRunnerPreflight:
 
         monkeypatch.setenv("GREYWATCH_REQUIRE_BACKUP", "1")
         monkeypatch.setenv("GREYWATCH_BACKUP_DIR", str(backup_dir))
-        assert migrate(str(db), dry_run=False)["applied"] == 5
+        assert migrate(str(db), dry_run=False)["applied"] == 6
         assert inspect_path(db).state == DatabaseState.CURRENT
 
     def test_legacy_database_migrates_with_valid_backup(self, tmp_path, monkeypatch):
@@ -628,9 +628,9 @@ class TestRunnerPreflight:
 
         result = migrate(str(db), dry_run=False)
 
-        assert result["applied"] == 5
+        assert result["applied"] == 6
         assert inspect_path(db).state == DatabaseState.CURRENT
-        assert _ledger_versions(db) == [1, 2, 3, 4, 5]
+        assert _ledger_versions(db) == [1, 2, 3, 4, 5, 6]
 
     def test_current_database_skips_preflight(self, tmp_path, monkeypatch):
         db = _fresh_db(tmp_path / "db.sqlite")
@@ -646,7 +646,7 @@ class TestRunnerPreflight:
         monkeypatch.setenv("GREYWATCH_REQUIRE_BACKUP", "1")
         monkeypatch.delenv("GREYWATCH_BACKUP_DIR", raising=False)
 
-        assert migrate(str(db), dry_run=True)["applied"] == 5
+        assert migrate(str(db), dry_run=True)["applied"] == 6
         assert _ledger_versions(db) == []
 
 
@@ -764,7 +764,7 @@ class TestManualCliPreflight:
         )
 
         assert result.returncode == 0, result.stderr
-        assert "Applied 5 migration(s)" in result.stdout
+        assert "Applied 6 migration(s)" in result.stdout
         assert inspect_path(db).state == DatabaseState.CURRENT
 
     def test_cli_default_fails_closed_when_backup_unset(self, tmp_path):
@@ -812,5 +812,5 @@ class TestManualCliPreflight:
         )
 
         assert result.returncode == 0, result.stderr
-        assert "Would apply 5 migration(s)" in result.stdout
+        assert "Would apply 6 migration(s)" in result.stdout
         assert _ledger_versions(db) == []

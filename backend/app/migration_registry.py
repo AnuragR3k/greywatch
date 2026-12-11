@@ -141,6 +141,7 @@ MIGRATIONS: tuple[Migration, ...] = (
     Migration(3, "audit_log_integrity"),
     Migration(4, "audit_chain_order"),
     Migration(5, "notifications"),
+    Migration(6, "sigma_detection"),
 )
 
 

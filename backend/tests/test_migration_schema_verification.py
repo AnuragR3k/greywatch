@@ -39,9 +39,10 @@ from backend.app.migrations.v002_agents import up as up_v2
 from backend.app.migrations.v003_audit_log_integrity import up as up_v3
 from backend.app.migrations.v004_audit_chain_order import up as up_v4
 from backend.app.migrations.v005_notifications import up as up_v5
+from backend.app.migrations.v006_sigma_detection import up as up_v6
 
-UPS = {1: up_v1, 2: up_v2, 3: up_v3, 4: up_v4, 5: up_v5}
-LATEST = 5
+UPS = {1: up_v1, 2: up_v2, 3: up_v3, 4: up_v4, 5: up_v5, 6: up_v6}
+LATEST = 6
 
 
 # --------------------------------------------------------------------------- #
@@ -229,7 +230,7 @@ def test_unknown_version_has_no_descriptor():
 # --------------------------------------------------------------------------- #
 
 
-@pytest.mark.parametrize("version", [1, 2, 3, 4, 5])
+@pytest.mark.parametrize("version", [1, 2, 3, 4, 5, 6])
 def test_correct_schema_at_every_supported_version(tmp_path, version):
     """Each version's schema verifies and is classified without over-claiming."""
     path = _build_version(tmp_path / f"v{version}.db", version)
