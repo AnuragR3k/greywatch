@@ -1,0 +1,111 @@
+# Greywatch in one command:
+#
+#   cp .env.example .env      # then fill in the three values
+#   docker compose up -d --build
+#   open http://127.0.0.1:8080
+#
+# Two containers: `api` (FastAPI + SQLite, not published) and `web` (Caddy:
+# serves the console, enforces basic auth, injects the API token). Only `web`
+# is published, and only on this host's loopback interface.
+
+name: greywatch
+
+services:
+  api:
+    build:
+      context: .
+      dockerfile: docker/api.Dockerfile
+    restart: unless-stopped
+    environment:
+      GREYWATCH_DB: /data/greywatch.db
+      GREYWATCH_API_TOKEN: ${GREYWATCH_API_TOKEN:?set GREYWATCH_API_TOKEN in .env}
+      # Migration backups live on the same volume. A fresh database needs no
+      # backup; upgrades refuse to migrate without a recent verified one.
+      GREYWATCH_BACKUP_DIR: /data/backups
+      # Only the Caddy container may assert the client IP (rate limiting).
+      GREYWATCH_TRUSTED_PROXIES: 172.30.57.10/32
+      GREYWATCH_SECRET_KEY: ${GREYWATCH_SECRET_KEY:-}
+      GREYWATCH_OPERATOR_NAME: ${GREYWATCH_OPERATOR_NAME:-Operator}
+      GREYWATCH_WEBHOOK_URL: ${GREYWATCH_WEBHOOK_URL:-}
+      GREYWATCH_WEBHOOK_SECRET: ${GREYWATCH_WEBHOOK_SECRET:-}
+      # Optional: replay Suricata's eve.json (mount it at /logs/eve.json).
+      GREYWATCH_SURICATA_ENABLED: ${GREYWATCH_SURICATA_ENABLED:-0}
+      GREYWATCH_SURICATA_EVE_PATH: /logs/eve.json
+    volumes:
+      - greywatch-data:/data
+      - ${GREYWATCH_SURICATA_EVE_DIR:-./sample-logs}:/logs:ro
+    networks:
+      greywatch:
+        ipv4_address: 172.30.57.20
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+
+  # Optional continuous Suricata collector (same image, same database):
+  #   GREYWATCH_SURICATA_ENABLED=1 docker compose --profile suricata up -d
+  suricata:
+    profiles: [suricata]
+    build:
+      context: .
+      dockerfile: docker/api.Dockerfile
+    restart: unless-stopped
+    command: ["python", "-m", "backend.app.suricata"]
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      GREYWATCH_DB: /data/greywatch.db
+      GREYWATCH_SECRET_KEY: ${GREYWATCH_SECRET_KEY:-}
+      GREYWATCH_SURICATA_ENABLED: ${GREYWATCH_SURICATA_ENABLED:-0}
+      GREYWATCH_SURICATA_EVE_PATH: /logs/eve.json
+      GREYWATCH_NOTIFY_WORKER: "0"
+    volumes:
+      - greywatch-data:/data
+      - ${GREYWATCH_SURICATA_EVE_DIR:-./sample-logs}:/logs:ro
+    healthcheck:
+      disable: true
+    networks: [greywatch]
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+
+  web:
+    build:
+      context: .
+      dockerfile: docker/web.Dockerfile
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      GREYWATCH_API_TOKEN: ${GREYWATCH_API_TOKEN:?set GREYWATCH_API_TOKEN in .env}
+      GREYWATCH_DASHBOARD_USER: ${GREYWATCH_DASHBOARD_USER:?set GREYWATCH_DASHBOARD_USER in .env}
+      GREYWATCH_DASHBOARD_HASH: ${GREYWATCH_DASHBOARD_HASH:?set GREYWATCH_DASHBOARD_HASH in .env}
+    ports:
+      - "127.0.0.1:${GREYWATCH_PORT:-8080}:8080"
+    networks:
+      greywatch:
+        ipv4_address: 172.30.57.10
+    volumes:
+      - caddy-data:/data
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    # The caddy binary carries a file capability; it must stay in the bounding set.
+    cap_add: [NET_BIND_SERVICE]
+
+networks:
+  greywatch:
+    ipam:
+      config:
+        - subnet: 172.30.57.0/24
+
+volumes:
+  greywatch-data:
+  caddy-data:

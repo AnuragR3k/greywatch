@@ -1,0 +1,79 @@
+# Caddy config for `docker compose up`.
+#
+# Mirrors the production Caddyfile at the repository root, minus TLS: the
+# compose stack publishes plain HTTP on 127.0.0.1:8080 for local use. To
+# expose it beyond this host, put it behind TLS (or use the root Caddyfile).
+#
+# Values come from the environment (see .env.example):
+#   GREYWATCH_DASHBOARD_USER  dashboard username
+#   GREYWATCH_DASHBOARD_HASH  bcrypt hash of the dashboard password
+#   GREYWATCH_API_TOKEN       shared API token, injected server-side
+
+{
+	admin off
+	auto_https off
+}
+
+:8080 {
+	encode zstd gzip
+
+	header {
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy no-referrer
+		-Server
+	}
+
+	# Agent ingestion: a per-agent gw_* key, no dashboard credential. Any
+	# injected shared token is stripped so a bad agent key can never be
+	# upgraded to operator access.
+	@agent_ingest_api_key {
+		method POST
+		path /api/v1/events/ingest
+		header_regexp X-API-Key ^gw_[A-Za-z0-9_-]+$
+	}
+	handle @agent_ingest_api_key {
+		reverse_proxy api:8000 {
+			header_up -X-Greywatch-Token
+			header_up X-Greywatch-Client-IP {http.request.remote.host}
+			header_up X-Forwarded-For {http.request.remote.host}
+		}
+	}
+
+	@agent_ingest_bearer {
+		method POST
+		path /api/v1/events/ingest
+		header_regexp Authorization "^Bearer\s+gw_[A-Za-z0-9_-]+$"
+	}
+	handle @agent_ingest_bearer {
+		reverse_proxy api:8000 {
+			header_up -X-Greywatch-Token
+			header_up X-Greywatch-Client-IP {http.request.remote.host}
+			header_up X-Forwarded-For {http.request.remote.host}
+		}
+	}
+
+	handle /health {
+		reverse_proxy api:8000
+	}
+
+	handle /api/* {
+		basic_auth {
+			{$GREYWATCH_DASHBOARD_USER} {$GREYWATCH_DASHBOARD_HASH}
+		}
+		reverse_proxy api:8000 {
+			header_up X-Greywatch-Token {$GREYWATCH_API_TOKEN}
+			header_up X-Greywatch-Client-IP {http.request.remote.host}
+			header_up X-Forwarded-For {http.request.remote.host}
+		}
+	}
+
+	handle {
+		basic_auth {
+			{$GREYWATCH_DASHBOARD_USER} {$GREYWATCH_DASHBOARD_HASH}
+		}
+		root * /srv/greywatch
+		try_files {path} /index.html
+		file_server
+	}
+}
