@@ -9,6 +9,14 @@ import pytest
 from starlette.testclient import TestClient
 
 
+# chmod-based checks cannot fail for root (or CAP_DAC_OVERRIDE in containers),
+# so these tests would fail for reasons unrelated to Greywatch.
+requires_non_root = pytest.mark.skipif(
+    hasattr(os, "geteuid") and os.geteuid() == 0,
+    reason="file permission checks are bypassed when running as root",
+)
+
+
 def _worker_ensure_db(db_path: str, queue: "multiprocessing.Queue") -> None:
     """Worker function: call ensure_database_file_exists and report result."""
     try:
@@ -480,6 +488,7 @@ class TestStartupIntegration:
 class TestMigrationFailurePreventsStartup:
     """Tests that migration failure prevents application startup."""
 
+    @requires_non_root
     def test_migration_failure_blocks_startup(self, tmp_path, monkeypatch):
         """Migration error blocks application startup."""
         # Create a database that will fail migration (e.g., read-only)

@@ -195,6 +195,35 @@ a target through the API, the env target is no longer used.
 | `GREYWATCH_NOTIFY_WORKER` | `1` | set `0` to disable the background drainer |
 | `GREYWATCH_NOTIFY_POLL_SECONDS` | `15` | worker polling interval |
 
+### 6.4 Destination safety and secret storage
+
+A webhook URL is a request Greywatch makes on the operator's behalf, so it is
+treated as untrusted input (server-side request forgery, finding NOTIFY-001):
+
+- **Scheme:** `https` only. `http` needs `GREYWATCH_NOTIFY_ALLOW_HTTP=1`.
+- **Destination:** loopback, private (RFC 1918), carrier-grade NAT, link-local
+  (including `169.254.169.254` cloud metadata), multicast and reserved
+  addresses are refused, as are `localhost`, `*.local`, `*.internal`,
+  single-label names and non-standard numeric spellings such as `2130706433`.
+  `GREYWATCH_NOTIFY_ALLOW_PRIVATE_TARGETS=1` permits internal receivers.
+- **No embedded credentials** (`https://user:pass@host`): use the webhook
+  secret instead.
+- **Checked twice:** when a target is created or updated (the API answers
+  `400`) and again before every send. At send time the hostname is resolved,
+  *every* answer must be public, and the request is pinned to the checked IP
+  with the original `Host` header and TLS SNI, so DNS rebinding cannot swap
+  the destination. Redirects are never followed. A blocked send is recorded in
+  the delivery log as `blocked: ...`.
+
+Webhook signing secrets are **encrypted at rest** with AES-256-GCM
+(`gwenc:v1:` prefix in `notification_targets.webhook_secret`). The key comes
+from `GREYWATCH_SECRET_KEY`, else `GREYWATCH_SECRET_KEY_FILE`, else a key file
+created with mode `0600` next to the database (`greywatch-secret.key`).
+Plaintext secrets from older versions are encrypted at startup. Back up the
+key separately from the database: without it, stored secrets cannot be
+recovered and deliveries to those targets fail with a visible error rather
+than being sent unsigned.
+
 ## 7. Admin API
 
 All routes are behind the standard trust boundary (shared token or loopback);

@@ -56,6 +56,8 @@ from email.message import EmailMessage
 from pathlib import Path
 from typing import Any, Callable, Iterable, Mapping
 
+from . import egress, secret_box
+
 logger = logging.getLogger("greywatch.notify")
 
 #: Payload schema version. Receivers should branch on this.
@@ -307,6 +309,8 @@ class NotificationTarget:
     digest_seconds: int | None
     created_at: str
     updated_at: str
+    #: True when a stored secret exists but cannot be decrypted (wrong key).
+    secret_error: bool = False
 
     def matches(self, alert: Mapping[str, Any]) -> bool:
         """Return True when ``alert`` should be delivered to this target."""
@@ -332,7 +336,7 @@ class NotificationTarget:
             "rule_ids": self.rule_ids,
             "webhook": {
                 "url": self.webhook_url,
-                "has_secret": bool(self.webhook_secret),
+                "has_secret": bool(self.webhook_secret) or self.secret_error,
             },
             "email": {
                 "to": self.email_to or [],
@@ -346,6 +350,12 @@ class NotificationTarget:
 def _row_to_target(row: sqlite3.Row) -> NotificationTarget:
     rule_ids = json.loads(row["rule_ids"]) if row["rule_ids"] else None
     email_to = json.loads(row["email_to"]) if row["email_to"] else None
+    secret_error = False
+    try:
+        webhook_secret = secret_box.decrypt(row["webhook_secret"])
+    except secret_box.SecretBoxError:
+        logger.error("notification target %s: stored webhook secret cannot be decrypted", row["id"])
+        webhook_secret, secret_error = None, True
     return NotificationTarget(
         id=row["id"],
         name=row["name"],
@@ -354,12 +364,13 @@ def _row_to_target(row: sqlite3.Row) -> NotificationTarget:
         min_severity=row["min_severity"],
         rule_ids=rule_ids,
         webhook_url=row["webhook_url"],
-        webhook_secret=row["webhook_secret"],
+        webhook_secret=webhook_secret,
         email_to=email_to,
         email_from=row["email_from"],
         digest_seconds=row["digest_seconds"],
         created_at=row["created_at"],
         updated_at=row["updated_at"],
+        secret_error=secret_error,
     )
 
 
@@ -406,6 +417,10 @@ class WebhookTransport:
     ) -> DeliveryResult:
         if not target.webhook_url:
             return DeliveryResult(False, None, "webhook url is not configured")
+        if target.secret_error:
+            return DeliveryResult(
+                False, None, "webhook secret cannot be decrypted; check GREYWATCH_SECRET_KEY"
+            )
 
         body = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
         if len(body) > MAX_WEBHOOK_BODY_BYTES:
@@ -436,8 +451,20 @@ class WebhookTransport:
     ) -> tuple[int | None, str | None]:
         import httpx
 
+        # Re-validate and pin the connection to a vetted public address so a
+        # stored target (or a DNS answer that changed since it was saved)
+        # cannot be used to reach internal services. See ``egress``.
         try:
-            response = httpx.post(url, content=body, headers=dict(headers), timeout=self.timeout)
+            pinned_url, host_header, sni = egress.pinned_request_parts(url)
+        except egress.UnsafeURLError as exc:
+            return None, f"blocked: {exc}"
+        send_headers = {**headers, "Host": host_header}
+        extensions = {"sni_hostname": sni} if sni else None
+        try:
+            with httpx.Client(timeout=self.timeout, follow_redirects=False) as client:
+                response = client.post(
+                    pinned_url, content=body, headers=send_headers, extensions=extensions
+                )
         except httpx.TimeoutException as exc:
             return None, f"timeout: {exc}"
         except httpx.HTTPError as exc:
@@ -652,7 +679,10 @@ def _ensure_env_targets(
         _insert(
             "env-webhook",
             "webhook",
-            {"webhook_url": config.webhook_url, "webhook_secret": config.webhook_secret},
+            {
+                "webhook_url": config.webhook_url,
+                "webhook_secret": secret_box.encrypt(config.webhook_secret),
+            },
         )
     if config.smtp.configured and config.email_to:
         _insert(
@@ -1007,6 +1037,10 @@ def get_target(target_id: int) -> dict[str, Any] | None:
         return _row_to_target(row).public() if row is not None else None
 
 
+#: Sentinel: an update that does not touch the secret keeps the stored value.
+_KEEP_SECRET = object()
+
+
 def _validate_target_fields(
     *,
     type_: str,
@@ -1016,6 +1050,11 @@ def _validate_target_fields(
     if type_ == "webhook":
         if not webhook or not webhook.get("url"):
             raise ValueError("webhook.url is required for a webhook target")
+        # Raises UnsafeURLError (a ValueError) for SSRF-prone destinations.
+        egress.validate_webhook_url(webhook.get("url"))
+        secret = webhook.get("secret")
+        if secret is not None and secret is not _KEEP_SECRET and not isinstance(secret, str):
+            raise ValueError("webhook.secret must be a string")
     elif type_ == "email":
         if not email or not email.get("to"):
             raise ValueError("email.to is required for an email target")
@@ -1047,8 +1086,8 @@ def create_target(payload: Mapping[str, Any]) -> dict[str, Any]:
         "enabled": 1 if payload.get("enabled", True) else 0,
         "min_severity": min_severity,
         "rule_ids": json.dumps(rule_ids) if rule_ids is not None else None,
-        "webhook_url": webhook.get("url") if type_ == "webhook" else None,
-        "webhook_secret": webhook.get("secret") if type_ == "webhook" else None,
+        "webhook_url": str(webhook.get("url")).strip() if type_ == "webhook" else None,
+        "webhook_secret": secret_box.encrypt(webhook.get("secret")) if type_ == "webhook" else None,
         "email_to": json.dumps(email.get("to")) if type_ == "email" else None,
         "email_from": email.get("from") if type_ == "email" else None,
         "digest_seconds": payload.get("digest_seconds"),
@@ -1085,7 +1124,8 @@ def update_target(target_id: int, payload: Mapping[str, Any]) -> dict[str, Any] 
         # Merge partial webhook/email updates with the stored values.
         merged_webhook = {
             "url": current.webhook_url,
-            "secret": current.webhook_secret,
+            # Keep the stored (encrypted) value as-is unless a new one is sent.
+            "secret": _KEEP_SECRET if current.type == "webhook" else None,
         }
         if webhook is not None:
             if "url" in webhook:
@@ -1133,8 +1173,12 @@ def update_target(target_id: int, payload: Mapping[str, Any]) -> dict[str, Any] 
         if "type" in payload:
             updates["type"] = type_
         if type_ == "webhook":
-            updates["webhook_url"] = effective_webhook["url"]
-            updates["webhook_secret"] = effective_webhook["secret"]
+            updates["webhook_url"] = str(effective_webhook["url"]).strip()
+            secret = effective_webhook["secret"]
+            if secret is _KEEP_SECRET:
+                updates["webhook_secret"] = row["webhook_secret"]
+            else:
+                updates["webhook_secret"] = secret_box.encrypt(secret)
             updates["email_to"] = None
             updates["email_from"] = None
         else:
@@ -1360,3 +1404,25 @@ def stop_worker() -> None:
         if _worker is not None:
             _worker.stop()
             _worker = None
+
+def encrypt_legacy_secrets(connection: sqlite3.Connection) -> int:
+    """Encrypt any webhook secret still stored as plaintext. Returns the count.
+
+    Databases created before at-rest encryption hold plaintext secrets; this
+    upgrades them in place and is a no-op once every value carries the
+    ``gwenc:v1:`` prefix.
+    """
+    rows = connection.execute(
+        "SELECT id, webhook_secret FROM notification_targets "
+        "WHERE webhook_secret IS NOT NULL AND webhook_secret != ''"
+    ).fetchall()
+    upgraded = 0
+    for row in rows:
+        if secret_box.is_encrypted(row["webhook_secret"]):
+            continue
+        connection.execute(
+            "UPDATE notification_targets SET webhook_secret = ? WHERE id = ?",
+            (secret_box.encrypt(row["webhook_secret"]), row["id"]),
+        )
+        upgraded += 1
+    return upgraded

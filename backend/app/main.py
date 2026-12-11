@@ -861,7 +861,19 @@ async def lifespan(app: FastAPI):
     from .siem import _set_schema_managed_by_runner
     _set_schema_managed_by_runner()
 
-    # 9. Start the background notification outbox drainer. It delivers asynchronously
+    # 9. Encrypt any webhook secrets left in plaintext by older versions. A key
+    # problem is logged, not fatal: deliveries to that target fail visibly in
+    # the delivery log instead of taking the whole console down.
+    try:
+        with notify._connect(db_path) as connection:
+            if notify._tables_available(connection):
+                upgraded = notify.encrypt_legacy_secrets(connection)
+                if upgraded:
+                    logger.info("Encrypted %d legacy webhook secret(s) at rest", upgraded)
+    except Exception:  # pragma: no cover - must not block startup
+        logger.exception("failed to encrypt legacy webhook secrets")
+
+    # 10. Start the background notification outbox drainer. It delivers asynchronously
     # so ingest never waits on a remote target. Disable with
     # GREYWATCH_NOTIFY_WORKER=0.
     try:

@@ -5,7 +5,7 @@
 // is what actually authorises requests, so this page never offers a fake
 // password change or claims local edits were saved.
 
-import { KeyRound, Mail, RefreshCw, ShieldCheck, UserRound, LogOut } from 'lucide-react'
+import { KeyRound, Mail, RefreshCw, ShieldCheck, UserRound } from 'lucide-react'
 import { Panel, PanelHeader, PanelBody } from '@/components/ui/Panel'
 import { Button } from '@/components/ui/Button'
 import { Badge } from '@/components/ui/Badge'
@@ -25,7 +25,7 @@ function methodDescriptor(method) {
   return METHOD[method] || { label: 'Unverified', tone: 'unknown' }
 }
 
-export function ProfilePage({ onSignOut }) {
+export function ProfilePage({ onOpenAccess }) {
   const me = useMe()
   const session = me.data
   const operator = session?.operator || null
@@ -154,11 +154,11 @@ export function ProfilePage({ onSignOut }) {
               <dd className="font-mono text-[13px] text-text-secondary">/api/v1/me</dd>
             </div>
           </dl>
-          <Button variant="danger" className="mt-5 w-full" onClick={onSignOut}>
-            <LogOut size={14} aria-hidden="true" /> Sign out
+          <Button className="mt-5 w-full" onClick={onOpenAccess}>
+            <KeyRound size={14} aria-hidden="true" /> Session &amp; access
           </Button>
           <p className="mt-3 text-[13px] leading-relaxed text-text-muted">
-            Signing out clears this browser session only. The API credential boundary is unchanged.
+            Greywatch keeps no session of its own. Close the browser to end a basic-auth session.
           </p>
         </PanelBody>
       </Panel>

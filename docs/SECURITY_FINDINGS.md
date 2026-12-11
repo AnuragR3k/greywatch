@@ -1,4 +1,4 @@
-# Greywatch Agent 2 — Security Findings Register
+# Greywatch — Security Findings Register
 
 **Audit Date:** 2026-11-09  
 **Baseline:** `3f23135` (main)  
@@ -284,6 +284,52 @@
 
 ---
 
+## Notifications (NOTIFY-*)
+
+### NOTIFY-001: Server-Side Request Forgery via Webhook Targets
+| Field | Value |
+|-------|-------|
+| **Severity** | MEDIUM |
+| **Status** | FIXED |
+| **Component** | `backend/app/notify.py::_validate_target_fields()`, `WebhookTransport._send_httpx()` |
+| **Attack Scenario** | An operator session (or anyone holding the dashboard credential) creates a webhook target `http://127.0.0.1:2019/load`. Each alert then POSTs JSON to Caddy's admin API, which can replace the proxy configuration. `http://169.254.169.254/` reaches cloud metadata the same way. |
+| **Impact** | Integrity / Confidentiality: reconfiguration of the reverse proxy; requests to internal services from the Greywatch host. |
+| **Root Cause** | `webhook.url` was only checked for presence; `httpx.post()` sent to whatever it resolved to. |
+| **Reproduction** | `POST /api/v1/admin/notifications` with the URL above, then trigger any alert. |
+| **Remediation** | New `backend/app/egress.py`: https-only, no embedded credentials, internal/numeric/single-label hosts refused at create/update; at send time every resolved address must be public and the connection is pinned to it (Host header + SNI preserved), redirects off. Opt-outs: `GREYWATCH_NOTIFY_ALLOW_HTTP`, `GREYWATCH_NOTIFY_ALLOW_PRIVATE_TARGETS`. |
+| **Test Evidence** | `backend/tests/test_webhook_egress.py` (rejection matrix, rebinding, pinning, API 400); CI `compose-smoke` job asserts the API refuses `https://127.0.0.1:2019/load`. |
+| **Release Blocker** | No (fixed) |
+
+---
+
+### NOTIFY-002: Webhook Signing Secrets Stored in Plaintext
+| Field | Value |
+|-------|-------|
+| **Severity** | LOW |
+| **Status** | FIXED |
+| **Component** | `notification_targets.webhook_secret` |
+| **Attack Scenario** | A leaked database file or backup exposes every HMAC secret, letting an attacker forge `X-Greywatch-Signature` on fake alerts to downstream receivers. |
+| **Impact** | Integrity of downstream alert consumers. |
+| **Root Cause** | Secrets must be readable to sign, so they were stored as-is. |
+| **Remediation** | `backend/app/secret_box.py`: AES-256-GCM with a key from `GREYWATCH_SECRET_KEY` / `GREYWATCH_SECRET_KEY_FILE` / an auto-created 0600 key file. Legacy plaintext is encrypted at startup. An undecryptable secret fails delivery visibly instead of sending unsigned. |
+| **Test Evidence** | `test_secret_is_encrypted_in_the_database`, `test_legacy_plaintext_secret_is_upgraded`, `test_wrong_key_fails_delivery_visibly_instead_of_sending_unsigned`. |
+| **Release Blocker** | No (fixed) |
+
+---
+
+### UI-001: Decorative Login Form With No Backend
+| Field | Value |
+|-------|-------|
+| **Severity** | INFO |
+| **Status** | FIXED |
+| **Component** | `frontend/src/features/auth/LoginPage.jsx` (removed) |
+| **Issue** | A sign-in form accepted any email/password and "Sign out" only changed the URL, implying an authentication layer that does not exist. |
+| **Remediation** | Replaced by `AccessPage.jsx`: reports the real session from `GET /api/v1/me`, collects no credentials, and explains how access is enforced. `/login` redirects there. |
+| **Test Evidence** | `frontend/tests/e2e/auth.spec.js` asserts no password/email inputs and no "Sign out" item. |
+| **Release Blocker** | No (fixed) |
+
+---
+
 ## Summary Matrix
 
 | ID | Severity | Status | Release Blocker |
@@ -304,9 +350,12 @@
 | MIG-002 | LOW | TEST FIX | No |
 | RET-001 | LOW | NOT A FINDING | No |
 | RET-002 | INFO | DOCUMENTED | No |
+| NOTIFY-001 | MEDIUM | FIXED | No |
+| NOTIFY-002 | LOW | FIXED | No |
+| UI-001 | INFO | FIXED | No |
 
-**Total:** 16 entries  
-**Fixed:** 8  
+**Total:** 19 entries  
+**Fixed:** 11  
 **Report-only (architectural):** 3  
 **Documented:** 3  
 **Test fix:** 1  

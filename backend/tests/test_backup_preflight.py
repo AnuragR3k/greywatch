@@ -28,6 +28,14 @@ from backend.app.migration_state import DatabaseState, inspect_path
 from backend.app.migrations.runner import migrate
 from scripts import gw_db_backup
 
+
+# chmod-based checks cannot fail for root (or CAP_DAC_OVERRIDE in containers),
+# so these tests would fail for reasons unrelated to Greywatch.
+requires_non_root = pytest.mark.skipif(
+    hasattr(os, "geteuid") and os.geteuid() == 0,
+    reason="file permission checks are bypassed when running as root",
+)
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 CLI_PATH = REPO_ROOT / "scripts" / "gw_migrate"
 
@@ -435,6 +443,7 @@ class TestBackupSelection:
         ):
             run_backup_preflight(db, environ=_backup_env(backup_dir))
 
+    @requires_non_root
     def test_unreadable_backup_file_is_rejected(self, tmp_path):
         db = _fresh_db(tmp_path / "db.sqlite")
         backup_dir = tmp_path / "backups"
@@ -449,6 +458,7 @@ class TestBackupSelection:
         finally:
             os.chmod(backup, 0o600)
 
+    @requires_non_root
     def test_unreadable_backup_directory_is_rejected(self, tmp_path):
         db = _fresh_db(tmp_path / "db.sqlite")
         backup_dir = tmp_path / "backups"

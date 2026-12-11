@@ -1,7 +1,6 @@
 """Regression tests for the safe backend correctness follow-ups.
 
-Covers the additive, backward-compatible fixes taken from the Agent 1
-follow-up list in ``docs/HANDOFF.md``:
+Covers additive, backward-compatible fixes from the backend follow-up review:
 
 * API-002 -- ``GET /api/v1/events`` gains an ``offset`` query parameter.
 * API-004 -- ``GET /health`` gains an opt-in, read-only schema check.

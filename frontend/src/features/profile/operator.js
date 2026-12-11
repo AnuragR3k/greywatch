@@ -1,4 +1,4 @@
-// Placeholder operator identity for the login / profile UI.
+// Placeholder operator identity for the account menu / profile UI.
 //
 // Greywatch is single-operator: there is no user table and no login endpoint.
 // In production the dashboard sits behind a reverse proxy (Caddy basic auth).

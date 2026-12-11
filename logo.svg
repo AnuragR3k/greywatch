@@ -1,8 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
-  <!-- Shield background (slate grey) -->
-  <path d="M64 8 C40 8 22 22 22 44 L22 74 L64 106 L106 74 L106 44 C106 22 88 8 64 8 Z" fill="#475569"/>
-  <!-- Inner shield -->
-  <path d="M64 18 C46 18 32 30 32 46 L32 70 L64 94 L96 70 L96 46 C96 30 82 18 64 18 Z" fill="#1e293b"/>
-  <!-- Stylized G character -->
-  <path d="M46 54 C46 42 54 32 68 32 H78 C90 32 100 40 100 52 V64 C100 76 92 84 80 84 H68 C56 84 48 76 48 64 V54 Z M64 64 H76 V56 H64 C62 56 60 54 60 52 V64 Z" fill="#38bdf8"/>
-</svg>
