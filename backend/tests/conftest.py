@@ -118,3 +118,24 @@ def api_client(tmp_path):
     os.environ["GREYWATCH_DB"] = db_path
     with TestClient(app) as client:
         yield client
+
+
+@pytest.fixture(autouse=True)
+def _isolate_sigma_rules(monkeypatch):
+    """Run tests without the bundled Sigma pack unless they opt in.
+
+    The built-in-rule tests assert exact alert counts; with 140+ Sigma rules
+    loaded, realistic fixtures (e.g. failed logins for several usernames) also
+    raise Sigma alerts such as password spraying. Sigma behaviour is covered by
+    its own tests, which set ``GREYWATCH_SIGMA_ENABLED=1`` and call
+    ``sigma.reload()``. The cached engine is reset around every test so no
+    rule set leaks between tests.
+    """
+    from backend.app import rules, sigma
+
+    monkeypatch.setenv("GREYWATCH_SIGMA_ENABLED", "0")
+    sigma._engine = None
+    rules.unregister_prefix(sigma.RULE_PREFIX)
+    yield
+    sigma._engine = None
+    rules.unregister_prefix(sigma.RULE_PREFIX)

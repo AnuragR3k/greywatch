@@ -41,3 +41,15 @@ no new branch in `siem.get_alert_detail()`.
   separation.
 * Existing SSH/Suricata evidence regressions remain in
   `backend/tests/test_siem.py`, `test_suricata.py`, and `test_retention.py`.
+## Sigma rules
+
+Everything under [`sigma/`](sigma/) is loaded as a Sigma rule and registered
+as `SIGMA_<FILE_NAME>`:
+
+* [`sigma/greywatch/`](sigma/greywatch/) contains rules written against
+  Greywatch's own events (MIT, like the rest of the project).
+* [`sigma/sigmahq/`](sigma/sigmahq/) contains SigmaHQ rules vendored by
+  `scripts/sigma_sync.py` under the Detection Rule License 1.1 (see its README).
+
+See [`docs/SIGMA.md`](../docs/SIGMA.md) for supported syntax, field mapping and
+how to write and test a rule.

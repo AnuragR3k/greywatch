@@ -1,0 +1,37 @@
+title: Sudo Used To Open A Root Shell
+id: bb8b0785-a64b-4072-a9f0-b74709754caf
+status: stable
+description: >-
+  sudo ran an interactive shell (or su) as root. After an account
+  compromise this is the usual step from a user foothold to full control,
+  and it leaves no per-command audit trail afterwards.
+references:
+    - https://attack.mitre.org/techniques/T1548/003/
+    - https://gtfobins.github.io/#+sudo
+author: Anurag Raghatwan
+date: 2026-12-11
+tags:
+    - attack.privilege-escalation
+    - attack.t1548.003
+logsource:
+    product: linux
+    service: sudo
+detection:
+    selection_cmd:
+        raw_message|contains:
+            - 'COMMAND=/bin/bash'
+            - 'COMMAND=/usr/bin/bash'
+            - 'COMMAND=/bin/sh'
+            - 'COMMAND=/usr/bin/sh'
+            - 'COMMAND=/bin/zsh'
+            - 'COMMAND=/usr/bin/zsh'
+            - 'COMMAND=/bin/su'
+            - 'COMMAND=/usr/bin/su'
+            - 'COMMAND=/usr/bin/env bash'
+            - 'COMMAND=/usr/bin/env sh'
+    selection_root:
+        raw_message|contains: 'USER=root'
+    condition: all of selection_*
+falsepositives:
+    - Administrators who routinely work in a root shell
+level: medium

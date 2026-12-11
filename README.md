@@ -33,7 +33,8 @@ You deploy it, point it at the journal and Suricata, and go to bed.
 - Ingests log lines over an HTTP API and normalizes them into one event model.
 - Reads authentication events (SSH, PAM, sudo) from the systemd journal.
 - Reads Suricata `eve.json` (alerts, DNS, HTTP, TLS, flow).
-- Runs seven detection rules plus one correlation rule, with the raw evidence attached to every alert.
+- Runs **Sigma rules natively**: 142 ship with it (8 written for Greywatch, 134 from SigmaHQ), and any `.yml` you drop in `rules/sigma/` is live after a reload.
+- Runs seven built-in detection rules plus one correlation rule, with the raw evidence attached to every alert.
 - Delivers alerts to webhooks and email, with retries, a durable outbox, and a delivery log.
 - Lets you search events, open an alert, read the exact raw logs behind it, and resolve it.
 
@@ -48,7 +49,7 @@ journal / eve.json / HTTP
           |
         SQLite
           |
-    detection rules
+  built-in rules + Sigma rules
           |
         alerts
           |
@@ -137,6 +138,22 @@ The `SSH_BRUTE_FORCE_THEN_SUCCESS` correlation rule (T1110 / T1078) raises an *i
 
 Rule definitions live in `rules/` (reference table) and are implemented by the registry in `backend/app/rules.py`, which drives detection, alert evidence, and retention protection from one definition per rule.
 
+### Sigma rules
+
+Greywatch compiles [Sigma](https://sigmahq.io) YAML in-process, with no converter or query backend, and runs it in the same transaction as the rules above. Each matched event is linked to its alert, so opening a Sigma alert shows the exact raw logs that fired it.
+
+| Pack | Rules | Highlights |
+|---|---|---|
+| `rules/sigma/greywatch/` | 8 | SSH password spraying (`count(username) by source_ip >= 5`), root SSH logins, sudo root shells and GTFOBins escapes, sudo access to `/etc/shadow`, Suricata exploit/C2 signatures, reverse-shell ports, Tor and DNS-tunnelling lookups |
+| `rules/sigma/sigmahq/` | 134 | The SigmaHQ Linux, network and emerging-threat rules Greywatch can evaluate: reverse shells, privileged user creation, log tampering, PwnKit, about 100 web-exploit and C2 rules over Suricata HTTP, malware DNS |
+
+```bash
+python -m backend.app.sigma test rules/sigma sample-logs/ssh-auth.log   # replay a log offline
+python -m backend.app.sigma validate --strict                           # what loads, what is skipped and why
+```
+
+Rules that need telemetry Greywatch does not collect (process creation, auditd, Windows) are skipped with the reason, never half-applied. **Settings → Detection rules** in the console lists every rule, its ATT&CK techniques, open alerts and skipped files, and can reload rules without a restart. Full guide: [docs/SIGMA.md](docs/SIGMA.md).
+
 ## Security model
 
 Greywatch is single-operator, self-hosted software for a single host. It is not multi-tenant and not a Splunk or Wazuh replacement.
@@ -152,18 +169,18 @@ Greywatch is single-operator, self-hosted software for a single host. It is not 
 ## Tests
 
 ```bash
-python -m pytest backend/tests -q              # 1,150+ backend tests
+python -m pytest backend/tests -q              # 1,200+ backend tests
 cd frontend && npm run lint && npm run build   # lint + production build
-cd frontend && npm run test:e2e                # 16 Playwright end-to-end tests
+cd frontend && npm run test:e2e                # 19 Playwright end-to-end tests
 ```
 
-CI runs all of these on every push, plus `pip-audit`, `npm audit`, Bandit, and a Docker Compose smoke test that boots the stack and checks auth, token injection and the SSRF guard through Caddy. Security findings and their fixes are tracked in [docs/SECURITY_FINDINGS.md](docs/SECURITY_FINDINGS.md). The Suricata tests use synthetic records; Greywatch has not yet been run against a live Suricata instance.
+CI runs all of these on every push, plus strict validation of every bundled Sigma rule, `pip-audit`, `npm audit`, Bandit, and a Docker Compose smoke test that boots the stack and checks auth, token injection and the SSRF guard through Caddy. Security findings and their fixes are tracked in [docs/SECURITY_FINDINGS.md](docs/SECURITY_FINDINGS.md). The Suricata tests use synthetic records; Greywatch has not yet been run against a live Suricata instance.
 
 ## Known limitations
 
-- Detection rules are hand-written Python (no rule DSL); adding one no longer requires a new branch in the alert-detail path.
+- Sigma support covers detection rules, keyword searches and `count()` aggregations; Sigma correlation documents and the `near` aggregation are not supported yet.
 - Single-writer SQLite; one host; WAL mode with `busy_timeout=5000`.
-- Suricata `alert` records raise `SURICATA_ALERT` and `flow` records can raise `PORT_SCAN`; DNS/HTTP/TLS are stored as context only.
+- Suricata `alert` records raise `SURICATA_ALERT` and `flow` records can raise `PORT_SCAN`; DNS/HTTP/TLS records are matched by Sigma rules only.
 - The dashboard credential is one shared secret for all operators (accepted beta risk).
 - Tested on Fedora so far.
 
@@ -174,6 +191,8 @@ CI runs all of these on every push, plus `pip-audit`, `npm audit`, Bandit, and a
 - [x] Collector health in the dashboard.
 - [ ] End-to-end test against live Suricata traffic.
 - [x] Docker Compose setup.
+- [x] Sigma rule support with a bundled SigmaHQ pack.
+- [ ] Sigma correlation rules.
 - [ ] GeoIP / IP reputation on source addresses.
 
 ## FAQ

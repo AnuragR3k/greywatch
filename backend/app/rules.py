@@ -43,6 +43,9 @@ SSH_LOGIN_NEW_SOURCE_RULE = "SSH_LOGIN_NEW_SOURCE"
 PORT_SCAN_RULE = "PORT_SCAN"
 PAM_AUTH_FAILURE_BURST_RULE = "PAM_AUTH_FAILURE_BURST"
 
+#: Prefix of rule ids compiled from Sigma files (see :mod:`backend.app.sigma`).
+SIGMA_RULE_PREFIX = "SIGMA_"
+
 #: Synthetic ``alerts.source_ip`` for rules whose incident has no network
 #: source (local sudo/PAM/account activity).  Mirrors the traditional syslog
 #: convention of ``-`` for an absent field and keeps the ``NOT NULL`` column
@@ -355,6 +358,48 @@ def _pam_auth_failure_burst_evidence(alert: Mapping[str, Any]) -> EvidenceSpec:
     )
 
 
+def linked_evidence(alert: Mapping[str, Any]) -> EvidenceSpec:
+    """Evidence for rules that link their exact events in ``alert_evidence``.
+
+    Used by Sigma rules (migration v6): their condition cannot be expressed as
+    one SQL window, so the matched event ids are recorded when the alert fires.
+    """
+    start = _iso(_parse_utc(_get(alert, "created_at") or _get(alert, "last_triggered_at")))
+    end = _iso(_parse_utc(_get(alert, "last_triggered_at") or _get(alert, "created_at")))
+    return EvidenceSpec(
+        conditions=("id IN (SELECT event_id FROM alert_evidence WHERE alert_id = ?)",),
+        params=(alert["id"],),
+        window_start=start,
+        window_end=end,
+    )
+
+
+def sigma_incident_conditions(record: Mapping[str, Any]) -> tuple[list[str], list[Any]]:
+    """One open Sigma alert per rule and group (source IP, account or host)."""
+    return (
+        ["source_ip IS ?", "category IS ?"],
+        [record["source_ip"], record["category"]],
+    )
+
+
+def _unloaded_sigma_rule(rule_id: str) -> Rule:
+    """Stand-in for a Sigma rule that is no longer loaded.
+
+    Alerts outlive rule files: a deleted or now-skipped rule must still show
+    (and retention must still protect) the events its alerts linked.
+    """
+    return Rule(
+        id=rule_id,
+        title=rule_id,
+        severity="medium",
+        attack_id="",
+        threshold=1,
+        window_minutes=0,
+        incident_conditions=sigma_incident_conditions,
+        evidence=linked_evidence,
+    )
+
+
 # --------------------------------------------------------------------------- #
 # Registry
 # --------------------------------------------------------------------------- #
@@ -370,11 +415,26 @@ def register_rule(rule: Rule) -> Rule:
     return rule
 
 
+def unregister_prefix(prefix: str) -> int:
+    """Remove every rule whose id starts with ``prefix`` (Sigma hot reload)."""
+    doomed = [rule_id for rule_id in _RULES if rule_id.startswith(prefix)]
+    for rule_id in doomed:
+        del _RULES[rule_id]
+    return len(doomed)
+
+
 def get_rule(rule_id: str | None) -> Rule | None:
-    """Return the registered :class:`Rule` for ``rule_id`` (or ``None``)."""
+    """Return the registered :class:`Rule` for ``rule_id`` (or ``None``).
+
+    An id with the Sigma prefix that is not currently loaded resolves to a
+    linked-evidence stand-in, so its existing alerts keep their evidence.
+    """
     if rule_id is None:
         return None
-    return _RULES.get(rule_id)
+    rule = _RULES.get(rule_id)
+    if rule is None and rule_id.startswith(SIGMA_RULE_PREFIX):
+        return _unloaded_sigma_rule(rule_id)
+    return rule
 
 
 def all_rules() -> tuple[Rule, ...]:

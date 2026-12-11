@@ -58,6 +58,33 @@ jobs:
       - name: Static analysis (Bandit, high severity)
         run: bandit -r backend/app -lll
 
+  sigma-rules:
+    name: Sigma rule pack
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+          cache: 'pip'
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install dependencies
+        run: python -m pip install -r backend/requirements.txt
+
+      # Every rule in rules/sigma must load; a new rule that Greywatch cannot
+      # evaluate fails the build instead of being silently skipped at runtime.
+      - name: Validate rules/sigma (strict)
+        run: python -m backend.app.sigma validate --strict rules/sigma
+
+      - name: Replay the sample logs through the rule pack
+        run: |
+          python -m backend.app.sigma test rules/sigma sample-logs/ssh-auth.log | tee /tmp/auth.txt
+          grep -q "ALERT SIGMA_GW_SSH_PASSWORD_SPRAYING" /tmp/auth.txt
+          python -m backend.app.sigma test rules/sigma sample-logs/eve.json | tee /tmp/eve.txt
+          grep -q "ALERT SIGMA_GW_SURICATA_EXPLOIT_OR_C2_SIGNATURE" /tmp/eve.txt
+
   frontend-checks:
     name: Frontend checks
     runs-on: ubuntu-latest
@@ -169,6 +196,15 @@ jobs:
           code=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'X-API-Key: gw_forged' \
             -H 'Content-Type: application/json' -d '{"lines":[]}' "$base/api/v1/events/ingest")
           test "$code" = 401
+
+          echo "Sigma: the bundled rule pack loads in the container with nothing skipped"
+          rules=$(curl -fsS -u operator:ci-password "$base/api/v1/rules")
+          echo "$rules" | python3 -c "import json,sys; s=json.load(sys.stdin)['sigma_status']; print(s['loaded'], 'loaded,', len(s['skipped']), 'skipped'); assert s['loaded'] >= 140 and not s['skipped']"
+
+          echo "Sigma: the sample password spray raises the Sigma alert end to end"
+          python3 -c "import json; print(json.dumps({'lines': open('sample-logs/ssh-auth.log').read().splitlines()}))" > /tmp/ingest.json
+          curl -fsS -u operator:ci-password -H 'Content-Type: application/json' --data @/tmp/ingest.json \
+            "$base/api/v1/events/ingest" | python3 -c "import json,sys; ids={a['rule_id'] for a in json.load(sys.stdin)['alerts']}; print(sorted(ids)); assert 'SIGMA_GW_SSH_PASSWORD_SPRAYING' in ids"
 
           echo "SSRF guard: webhook targets on internal addresses are refused"
           code=$(curl -s -o /dev/null -w '%{http_code}' -u operator:ci-password -X POST \

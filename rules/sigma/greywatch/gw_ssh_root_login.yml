@@ -1,0 +1,27 @@
+title: Successful SSH Login As Root
+id: 91fcc1ba-bfab-43d7-8d89-7defdbbadd71
+status: stable
+description: >-
+  A remote SSH session authenticated directly as root. Direct root logins
+  bypass per-user accountability and are disabled by most hardening
+  baselines (PermitRootLogin no).
+references:
+    - https://attack.mitre.org/techniques/T1078/003/
+    - https://www.cisecurity.org/benchmark/distribution_independent_linux
+author: Anurag Raghatwan
+date: 2026-12-11
+tags:
+    - attack.initial-access
+    - attack.privilege-escalation
+    - attack.t1078.003
+logsource:
+    product: linux
+    service: sshd
+detection:
+    selection:
+        event_type: ssh_login_success
+        username: root
+    condition: selection
+falsepositives:
+    - Break-glass access on hosts that intentionally allow root login
+level: high

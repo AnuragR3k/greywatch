@@ -1,0 +1,31 @@
+title: Sudo Access To Credential Or Sudoers Files
+id: 1e53409c-33b7-416a-9312-d354d767a432
+status: stable
+description: >-
+  sudo was used to read or edit files that hold password hashes or
+  privilege rules. Reading /etc/shadow enables offline cracking; editing
+  sudoers grants persistent root.
+references:
+    - https://attack.mitre.org/techniques/T1003/008/
+    - https://attack.mitre.org/techniques/T1548/003/
+author: Anurag Raghatwan
+date: 2026-12-11
+tags:
+    - attack.credential-access
+    - attack.t1003.008
+    - attack.persistence
+logsource:
+    product: linux
+    service: sudo
+detection:
+    selection:
+        raw_message|contains:
+            - '/etc/shadow'
+            - '/etc/gshadow'
+            - '/etc/sudoers'
+            - 'visudo'
+            - '/etc/security/opasswd'
+    condition: selection
+falsepositives:
+    - Planned administrative changes to sudo rules
+level: high

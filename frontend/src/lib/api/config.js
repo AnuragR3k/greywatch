@@ -82,6 +82,8 @@ export const API_PATHS = {
   adminNotification: (id) => `/api/v1/admin/notifications/${id}`,
   adminNotificationDeliveries: (id) => `/api/v1/admin/notifications/${id}/deliveries`,
   adminNotificationTest: '/api/v1/admin/notifications/test',
+  rules: '/api/v1/rules',
+  rulesReload: '/api/v1/rules/reload',
 }
 
 export const ALERT_STATUSES = ['open', 'closed', 'all']

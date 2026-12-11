@@ -6,6 +6,7 @@ import logging
 import math
 import os
 import re
+import sqlite3
 import threading
 import time
 from collections import OrderedDict
@@ -40,6 +41,8 @@ from .siem import (
 from . import collector
 from . import suricata
 from . import notify
+from . import rules, sigma, siem
+from .agents import _audit_log
 from .migration_state import ensure_database_file_exists, inspect_path, DatabaseState
 from .migrations.runner import migrate, MigrationError, MigrationStateError, MigrationConflictError
 from .agents import (
@@ -386,6 +389,7 @@ _PATH_CATEGORIES: dict[str, str] = {
     "/api/v1/incidents": "reads",
     "/api/v1/journal/collect": "collector",
     "/api/v1/suricata/collect": "collector",
+    "/api/v1/rules/reload": "collector",
     "/api/v1/alerts/{alert_id}/close": "alert_close",
 }
 
@@ -873,7 +877,14 @@ async def lifespan(app: FastAPI):
     except Exception:  # pragma: no cover - must not block startup
         logger.exception("failed to encrypt legacy webhook secrets")
 
-    # 10. Start the background notification outbox drainer. It delivers asynchronously
+    # 10. Load Sigma rules once at startup so problems show in the log early
+    # (detection would otherwise load them lazily on first ingest).
+    try:
+        sigma.engine()
+    except Exception:  # pragma: no cover - a bad rule pack must not block startup
+        logger.exception("failed to load Sigma rules")
+
+    # 11. Start the background notification outbox drainer. It delivers asynchronously
     # so ingest never waits on a remote target. Disable with
     # GREYWATCH_NOTIFY_WORKER=0.
     try:
@@ -1785,6 +1796,76 @@ def admin_rotate_key(key_id: int):
         "created_at": key.created_at,
         "expires_at": key.expires_at,
     }
+
+
+def _open_alert_counts() -> dict[str, int]:
+    try:
+        with siem._connection() as connection:
+            rows = connection.execute(
+                "SELECT rule_id, COUNT(*) AS total FROM alerts WHERE status = 'open' GROUP BY rule_id"
+            ).fetchall()
+    except sqlite3.Error:
+        return {}
+    return {row["rule_id"]: row["total"] for row in rows}
+
+
+def _rules_payload(result: "sigma.LoadResult") -> dict:
+    counts = _open_alert_counts()
+    builtin = [
+        {
+            "id": rule.id,
+            "title": rule.title,
+            "severity": rule.severity,
+            "attack_ids": [part.strip() for part in rule.attack_id.split("/") if part.strip()],
+            "source": "builtin",
+            "logic": (
+                f"{rule.threshold} event(s) within {rule.window_minutes} min"
+                + (f" (or {rule.burst_threshold} burst)" if rule.burst_threshold else "")
+            ),
+            "references": list(rule.references),
+            "open_alerts": counts.get(rule.id, 0),
+        }
+        for rule in rules.all_rules()
+        if not rule.id.startswith(sigma.RULE_PREFIX)
+    ]
+    sigma_rules = []
+    for rule in result.rules:
+        summary = rule.summary()
+        summary["file"] = sigma.display_path(rule.path)
+        summary["source"] = "sigma"
+        summary["open_alerts"] = counts.get(rule.rule_id, 0)
+        sigma_rules.append(summary)
+    status = result.summary()
+    status["skipped"] = [
+        {"file": sigma.display_path(Path(item["file"])), "reason": item["reason"]}
+        for item in status["skipped"]
+    ]
+    status["directories"] = [sigma.display_path(Path(d)) for d in status["directories"]]
+    return {"builtin": builtin, "sigma": sigma_rules, "sigma_status": status}
+
+
+@app.get("/api/v1/rules", tags=["rules"])
+def list_rules():
+    """Every detection rule: built-ins, loaded Sigma rules, and skipped files.
+
+    Skipped Sigma files are listed with the reason (unsupported telemetry,
+    unknown field, invalid YAML ...) so nothing is silently ignored.
+    """
+    return _rules_payload(sigma.engine())
+
+
+@app.post("/api/v1/rules/reload", tags=["rules"])
+def reload_rules():
+    """Re-read Sigma rules from ``GREYWATCH_SIGMA_RULES_DIR`` without a restart."""
+    result = sigma.reload()
+    # Changing the active detection set is security-relevant: record it in
+    # the tamper-evident audit chain (best-effort, never blocks the reload).
+    _audit_log(
+        "sigma_rules_reloaded",
+        actor="operator",
+        detail={"loaded": len(result.rules), "skipped": len(result.skipped)},
+    )
+    return _rules_payload(result)
 
 
 @app.get("/api/v1/admin/audit-log", tags=["admin", "audit"])

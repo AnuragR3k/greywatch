@@ -17,6 +17,8 @@ The expected schemas are cumulative:
   v3.
 * v5 (``notifications``) -- adds ``notification_targets``,
   ``notification_outbox`` and ``notification_deliveries`` with their indexes.
+* v6 (``sigma_detection``) -- adds ``alert_evidence`` and ``sigma_matches``
+  with their indexes.
 
 A ledger entry alone is never treated as proof that the schema exists. The
 inspector compares the database against the schema expected at the *validated
@@ -94,7 +96,7 @@ AGENT_TABLES = ("agents", "api_keys", "audit_log")
 CURRENT_APP_TABLES = APP_TABLES + AGENT_TABLES
 
 #: Migration versions that have a registered expected schema descriptor.
-SCHEMA_VERSIONS = (1, 2, 3, 4, 5)
+SCHEMA_VERSIONS = (1, 2, 3, 4, 5, 6)
 
 LEDGER_TABLE = SCHEMA_MIGRATIONS_TABLE
 
@@ -700,6 +702,64 @@ def _build_expected_schema_v5() -> "OrderedDict[str, TableDescriptor]":
     return result
 
 
+def _build_expected_schema_v6() -> "OrderedDict[str, TableDescriptor]":
+    """Build the expected schema after migration v6 (sigma_detection).
+
+    v6 is cumulative over v5 and adds the alert-evidence link table and the
+    Sigma aggregation match log.
+    """
+    base = _build_expected_schema_v5()
+
+    alert_evidence = TableDescriptor(
+        name="alert_evidence",
+        columns=(
+            _int("alert_id", pk=1),
+            _int("event_id", pk=2),
+            _txt("added_at"),
+        ),
+        indexes=(
+            _idx("idx_alert_evidence_event", ("event_id",)),
+        ),
+        foreign_keys=(
+            _fk("alert_id", "alerts", "id", on_delete="CASCADE"),
+            _fk("event_id", "events", "id", on_delete="CASCADE"),
+        ),
+        options=_opts(),
+    )
+
+    sigma_matches = TableDescriptor(
+        name="sigma_matches",
+        columns=(
+            _int("id", pk=1),
+            _txt("rule_id"),
+            _txt("group_key"),
+            _int("event_id"),
+            _txt("matched_at"),
+            _txt("field_value", notnull=False),
+        ),
+        indexes=(
+            _idx(
+                "uq_sigma_matches_rule_event",
+                ("rule_id", "event_id"),
+                unique=True,
+            ),
+            _idx(
+                "idx_sigma_matches_window",
+                ("rule_id", "group_key", "matched_at"),
+            ),
+        ),
+        foreign_keys=(
+            _fk("event_id", "events", "id", on_delete="CASCADE"),
+        ),
+        options=_opts(autoinc=True),
+    )
+
+    result = OrderedDict(base)
+    result["alert_evidence"] = alert_evidence
+    result["sigma_matches"] = sigma_matches
+    return result
+
+
 class ExpectedSchema:
     """Container for the expected schema of one migration version.
 
@@ -742,6 +802,7 @@ EXPECTED_SCHEMAS = MappingProxyType(
         # v4 is data-only (chain rebuild); it introduces no schema objects.
         4: ExpectedSchema(_build_expected_schema_v3()),
         5: ExpectedSchema(_build_expected_schema_v5()),
+        6: ExpectedSchema(_build_expected_schema_v6()),
     }
 )
 

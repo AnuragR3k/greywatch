@@ -46,7 +46,7 @@ import time
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 
-from . import siem
+from . import siem, sigma
 from .siem import (
     FAILED_LOGIN,
     INVALID_USER,
@@ -807,6 +807,9 @@ def collect_once(config: CollectorConfig | None = None) -> CollectResult:
             last_cursor = cursor_value
 
         event = parse_journal_record(record)
+        if event is None:
+            # Unrecognized record: kept only when a Sigma rule matches it.
+            event = sigma.match_unparsed_journal(record, _journal_timestamp(record))
         if event is None:
             continue
         events.append(event)

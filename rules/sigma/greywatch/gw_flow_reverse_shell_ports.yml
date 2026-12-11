@@ -1,0 +1,30 @@
+title: Connection To A Classic Reverse Shell Port
+id: b90bad61-3472-4ff7-9851-bc6752505e5a
+status: test
+description: >-
+  A flow went to a port used by default in Metasploit handlers and
+  hand-rolled reverse shells. Legitimate services rarely listen on these
+  ports.
+references:
+    - https://attack.mitre.org/techniques/T1571/
+author: Anurag Raghatwan
+date: 2026-12-11
+tags:
+    - attack.command-and-control
+    - attack.t1571
+logsource:
+    product: suricata
+    category: firewall
+detection:
+    selection:
+        dest_port:
+            - 4444
+            - 4445
+            - 1337
+            - 31337
+            - 6666
+            - 6667
+    condition: selection
+falsepositives:
+    - IRC (6666/6667) and lab environments
+level: medium

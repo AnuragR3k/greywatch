@@ -2,11 +2,12 @@
 // (rather than a ninth top-level nav item) so the horizontal nav stays readable
 // at 1024px. Navigation is plain hash links handled by the app router.
 
-import { BellRing, Settings as SettingsIcon } from 'lucide-react'
+import { BellRing, Crosshair, Settings as SettingsIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 const TABS = [
   { key: 'configuration', label: 'Configuration', path: '/dashboard/settings', icon: SettingsIcon },
+  { key: 'rules', label: 'Detection rules', path: '/dashboard/settings/rules', icon: Crosshair },
   { key: 'notifications', label: 'Notifications', path: '/dashboard/settings/notifications', icon: BellRing },
 ]
 
