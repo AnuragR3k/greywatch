@@ -7,7 +7,40 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- **Webhook SSRF fixed (NOTIFY-001).** Webhook URLs must be `https` and point to
+  public addresses; loopback, private, link-local (cloud metadata), numeric
+  tricks and internal hostnames are refused with `400`. Sends re-resolve the
+  host, require every answer to be public, and pin the connection to the
+  vetted IP (DNS-rebinding safe). Opt-outs: `GREYWATCH_NOTIFY_ALLOW_HTTP`,
+  `GREYWATCH_NOTIFY_ALLOW_PRIVATE_TARGETS`.
+- **Webhook secrets encrypted at rest (NOTIFY-002)** with AES-256-GCM
+  (`GREYWATCH_SECRET_KEY`, `GREYWATCH_SECRET_KEY_FILE`, or an auto-created 0600
+  key file). Existing plaintext secrets are encrypted on startup. New
+  dependency: `cryptography`.
+
+### Changed
+
+- **No more decorative login (UI-001).** The sign-in form and "Sign out" are
+  replaced by a Console access page (`#/access`; `#/login` still works) that
+  shows the real session from `/api/v1/me` and collects no credentials.
+- **Faster console.** Landing page, access page and dashboard load as separate
+  chunks, and the dashboard no longer ships GSAP. Console JavaScript drops from
+  621 kB (190 kB gzip) to about 449 kB (129 kB gzip).
+- The account menu now renders above dashboard content (header stacking fix).
+- Supported Python is now 3.12+ (CI tests 3.12 and 3.14).
+
 ### Added
+
+- **`docker compose up`**: API + Caddy web tier with basic auth, server-side
+  token injection, loopback-only publishing, a read-only API filesystem and
+  dropped capabilities. See `.env.example`.
+- **CI**: Playwright e2e, a Docker Compose smoke test through Caddy,
+  `pip-audit`, `npm audit`, Bandit (high severity), and a Python 3.12/3.14
+  matrix.
+
+### Added (v0.2.1)
 
 - **Outbound alert delivery: webhook + email** (v0.2.1 headline feature):
   - Durable **outbox** pattern: one `notification_outbox` row per (new alert,

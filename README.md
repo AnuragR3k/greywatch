@@ -11,8 +11,8 @@
 <p align="center">
   <img src="https://img.shields.io/github/stars/AnuragR3k/greywatch?style=flat-square&color=111111&label=stars" alt="Stars">
   <img src="https://img.shields.io/github/v/release/AnuragR3k/greywatch?style=flat-square&color=111111&label=release" alt="Release">
-  <img src="https://img.shields.io/badge/python-3.14-111111?style=flat-square" alt="Python 3.14">
-  <img src="https://img.shields.io/badge/tests-1%2C112%20passing-111111?style=flat-square" alt="1112 tests passing">
+  <img src="https://img.shields.io/badge/python-3.12%2B-111111?style=flat-square" alt="Python 3.12+">
+  <img src="https://img.shields.io/github/actions/workflow/status/AnuragR3k/greywatch/ci.yml?branch=main&style=flat-square&color=111111&label=CI" alt="CI status">
   <img src="https://img.shields.io/badge/license-MIT-111111?style=flat-square" alt="MIT license">
 </p>
 
@@ -59,7 +59,25 @@ Everything runs on one machine. One SQLite database in WAL mode with a single wr
 
 ## Quick start
 
-**Requirements:** Linux, Python 3.14+ (CI-tested; untested below 3.12), Node.js `^20.19.0 || >=22.12.0`.
+### With Docker (fastest)
+
+```bash
+git clone https://github.com/AnuragR3k/greywatch.git
+cd greywatch
+cp .env.example .env    # set the API token and the dashboard login (instructions inside)
+docker compose up -d --build
+```
+
+Open http://127.0.0.1:8080 and sign in with the dashboard credential. The
+console is published on this host's loopback interface only; put TLS in front
+before exposing it. To try Suricata alerts without installing Suricata, set
+`GREYWATCH_SURICATA_ENABLED=1` in `.env` and run
+`docker compose --profile suricata up -d`: the collector reads the sample
+`eve.json` (or your own, via `GREYWATCH_SURICATA_EVE_DIR`).
+
+### From source
+
+**Requirements:** Linux, Python 3.12+ (CI tests 3.12 and 3.14), Node.js `^20.19.0 || >=22.12.0`.
 
 ```bash
 git clone https://github.com/AnuragR3k/greywatch.git
@@ -123,21 +141,23 @@ Rule definitions live in `rules/` (reference table) and are implemented by the r
 
 Greywatch is single-operator, self-hosted software for a single host. It is not multi-tenant and not a Splunk or Wazuh replacement.
 
-- **Dashboard access:** one shared credential through Caddy basic auth. Caddy terminates TLS and injects the API token server-side, so the browser never sees the token.
+- **Dashboard access:** one shared credential through Caddy basic auth. Caddy terminates TLS and injects the API token server-side, so the browser never sees the token. Greywatch itself stores no passwords; the console's access page shows the session the API actually sees.
 - **Agent ingestion:** per-agent ingest keys (`gw_...`), revocable and rotatable, restricted to `POST /api/v1/events/ingest`.
 - **Backend network:** bound to loopback only; TLS is terminated at Caddy.
 - **Local mode:** with no token configured, only loopback peers are accepted. Forwarded headers are never trusted.
+- **Outbound webhooks:** `https` only, to public addresses only. Internal, loopback and cloud-metadata destinations are refused, and each send is pinned to the vetted IP so DNS rebinding can't redirect it. See [docs/NOTIFICATIONS.md](docs/NOTIFICATIONS.md#64-destination-safety-and-secret-storage).
+- **Secrets at rest:** webhook signing secrets are encrypted with AES-256-GCM; agent keys are PBKDF2 hashes.
 - **Retention:** event pruning is off by default; when enabled, incident-linked events and open-alert evidence are never deleted.
 
 ## Tests
 
 ```bash
-python -m pytest backend/tests -q              # 1,112 backend tests
+python -m pytest backend/tests -q              # 1,150+ backend tests
 cd frontend && npm run lint && npm run build   # lint + production build
-cd frontend && npm run test:e2e                # 15 Playwright end-to-end tests
+cd frontend && npm run test:e2e                # 16 Playwright end-to-end tests
 ```
 
-CI runs the same checks on every push. The Suricata tests use synthetic records; Greywatch has not yet been run against a live Suricata instance.
+CI runs all of these on every push, plus `pip-audit`, `npm audit`, Bandit, and a Docker Compose smoke test that boots the stack and checks auth, token injection and the SSRF guard through Caddy. Security findings and their fixes are tracked in [docs/SECURITY_FINDINGS.md](docs/SECURITY_FINDINGS.md). The Suricata tests use synthetic records; Greywatch has not yet been run against a live Suricata instance.
 
 ## Known limitations
 
@@ -153,13 +173,13 @@ CI runs the same checks on every push. The Suricata tests use synthetic records;
 - [x] Webhook and email alert delivery with retries and a delivery log.
 - [x] Collector health in the dashboard.
 - [ ] End-to-end test against live Suricata traffic.
-- [ ] Docker Compose setup.
+- [x] Docker Compose setup.
 - [ ] GeoIP / IP reputation on source addresses.
 
 ## FAQ
 
 **Does it need Docker?**
-No. Python, Node to build the frontend, one SQLite file. Docker Compose is on the roadmap, not required.
+No. `docker compose up` is the quickest start, but from source it's just Python, Node to build the frontend, and one SQLite file.
 
 **Does it need a cloud account or an external database?**
 No. Everything lives in `data/greywatch.db` on the host. Backups are file copies; retention is a CLI you can cron.
