@@ -53,9 +53,9 @@ function NavLinks({ navItems, activePath, onNavigate, openAlerts }) {
   })
 }
 
-export function TopBar({ navItems = [], activePath, onNavigate, apiState, openAlerts = 0, onRefresh, refreshing, onSignOut }) {
+export function TopBar({ navItems = [], activePath, onNavigate, apiState, openAlerts = 0, onRefresh, refreshing }) {
   return (
-    <header className="shrink-0 border-b border-white/[0.06] bg-[#0a0a0e]/85 backdrop-blur-md">
+    <header className="relative z-30 shrink-0 border-b border-white/[0.06] bg-[#0a0a0e]/85 backdrop-blur-md">
       <div className="mx-auto flex h-16 w-full max-w-[1480px] items-center gap-3 px-4 sm:px-6 lg:px-8">
         <a
           href="#/dashboard"
@@ -101,7 +101,7 @@ export function TopBar({ navItems = [], activePath, onNavigate, apiState, openAl
             <GithubIcon size={13} />
           </a>
 
-          <UserMenu onNavigate={onNavigate} onSignOut={onSignOut} />
+          <UserMenu onNavigate={onNavigate} />
         </div>
       </div>
 

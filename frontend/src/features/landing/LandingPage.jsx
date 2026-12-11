@@ -24,10 +24,10 @@ function SiteHeader() {
           <GithubIcon size={15} /> GitHub
         </a>
         <a
-          href="#/login"
+          href="#/dashboard"
           className="inline-flex items-center gap-2 rounded-md bg-accent px-4 py-2 text-sm font-semibold text-[#0b0518] hover:brightness-110"
         >
-          Log in <ArrowRight size={15} />
+          Open console <ArrowRight size={15} />
         </a>
       </div>
     </header>
