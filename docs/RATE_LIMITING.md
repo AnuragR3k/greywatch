@@ -47,7 +47,7 @@ Forwarding headers are consulted **only** when that peer is listed in
 
 When the peer is trusted, the limiter uses:
 
-1. `X-Greywatch-Client-IP`, set by the supplied `Caddyfile` to
+1. `X-Greywatch-Client-IP`, set by the supplied `deploy/Caddyfile` to
    `{http.request.remote.host}`; then
 2. the **right-most** `X-Forwarded-For` hop, which is the only value a correct
    proxy appends.
@@ -55,7 +55,7 @@ When the peer is trusted, the limiter uses:
 Headers from an untrusted peer are ignored entirely, so a direct client cannot
 spoof or rotate its bucket key. When the trusted proxy is Caddy, keep both
 headers overwritten rather than appended so client-supplied values cannot
-survive. The supplied `Caddyfile` does this on every `reverse_proxy` block.
+survive. The supplied `deploy/Caddyfile` does this on every `reverse_proxy` block.
 
 If the proxy is on a non-loopback address, add its exact address or CIDR to
 `GREYWATCH_TRUSTED_PROXIES`; otherwise all proxied requests share the proxy's

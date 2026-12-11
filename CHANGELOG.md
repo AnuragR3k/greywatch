@@ -109,6 +109,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   621 kB (190 kB gzip) to about 449 kB (129 kB gzip).
 - The account menu now renders above dashboard content (header stacking fix).
 - Supported Python is now 3.12+ (CI tests 3.12 and 3.14).
+- Moved deployment config (Dockerfiles, Caddyfiles, systemd unit) into
+  `deploy/` and the logo into `docs/images/`.
+- Added `frontend/vercel.json` (SPA rewrite and basic security headers) for
+  hosting the console frontend on Vercel.
 
 ### Added
 
