@@ -9,6 +9,6 @@ COPY frontend/ ./
 RUN npm run build
 
 FROM caddy:2-alpine
-COPY docker/Caddyfile /etc/caddy/Caddyfile
+COPY deploy/docker/Caddyfile /etc/caddy/Caddyfile
 COPY --from=build /src/frontend/dist /srv/greywatch
 EXPOSE 8080

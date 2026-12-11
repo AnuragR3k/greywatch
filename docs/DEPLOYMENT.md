@@ -64,7 +64,7 @@ Greywatch uses a **layered** authentication model for the beta:
    (constant-time `hmac.compare_digest`). Missing/invalid → 401.
 
 3. **Agent API keys (`gw_...`):** ingestion-only integrations authenticate
-   with their own revocable key. The `Caddyfile` has dedicated routes for
+   with their own revocable key. The `deploy/Caddyfile` has dedicated routes for
    `POST /api/v1/events/ingest` when the request carries
    `X-API-Key: gw_...` or `Authorization: Bearer gw_...`. Those routes
    intentionally bypass dashboard `basic_auth` (a machine agent has no human
@@ -103,7 +103,7 @@ Agent ──(X-API-Key: gw_... or Bearer gw_...)──► Caddy ──(no basica
 
 `/docs` and `/openapi.json` are **not proxied** by Caddy and return 404.
 They are also not in the backend's public paths, so even if reached they
-require token auth. The staging `Caddyfile` intentionally contains no
+require token auth. The staging `deploy/Caddyfile` intentionally contains no
 `handle /docs` or `handle /openapi.json` blocks: an unmatched path is what
 makes Caddy return 404 without a basicauth gate, so adding those blocks would
 expose the API schema on the public listener.
@@ -201,8 +201,8 @@ authorization.
 | 2019 | TCP      | 127.0.0.1 only | Caddy admin API (loopback; **not** public) |
 
 Do not open 8000 or 2019 to the public internet. uvicorn binds to
-`127.0.0.1:8000` only (see `scripts/greywatch-api.service` and the Caddyfile
-`reverse_proxy 127.0.0.1:8000`).
+`127.0.0.1:8000` only (see `deploy/greywatch-api.service` and the
+`deploy/Caddyfile` `reverse_proxy 127.0.0.1:8000`).
 
 ---
 
@@ -298,10 +298,10 @@ range containing untrusted clients.
 
 | File | Purpose |
 |------|---------|
-| `Caddyfile` | Staging HTTPS reverse proxy → `127.0.0.1:8000`. Injects the shared token in `X-Greywatch-Token` for dashboard/API routes; dedicated agent-ingest routes bypass dashboard basicauth without injecting the token. Basicauth on dashboard shell. |
+| `deploy/Caddyfile` | Staging HTTPS reverse proxy → `127.0.0.1:8000`. Injects the shared token in `X-Greywatch-Token` for dashboard/API routes; dedicated agent-ingest routes bypass dashboard basicauth without injecting the token. Basicauth on dashboard shell. |
 | `backend/.env.example` | Backend env template (placeholders only) |
 | `scripts/generate_staging_token.sh` | Generates token for backend env (0600, root). No browser-visible JS. |
-| `scripts/greywatch-api.service` | Example systemd unit (loopback uvicorn) |
+| `deploy/greywatch-api.service` | Example systemd unit (loopback uvicorn) |
 | `docs/DEPLOYMENT.md` | This document |
 
 `backend/.env` and `/etc/greywatch/greywatch.env` (with real secrets) are
@@ -712,7 +712,7 @@ Use this when a change (code or config) must be undone.
 5. Verify `/health` returns 200 and a known alert/incident is readable over HTTPS.
 
 If a config change caused the issue, revert the corresponding env var or
-Caddyfile placeholder and restart.
+`deploy/Caddyfile` placeholder and restart.
 
 ---
 
@@ -840,7 +840,7 @@ VPS deployment:
    as root on the target host to produce `/etc/greywatch/greywatch.env`. The
    same token must be set in Caddy's environment.
 3. **Caddy basicauth hash.** The operator must run `caddy hash-password` and
-   insert the hash into the Caddyfile `basicauth` block.
+   insert the hash into the `deploy/Caddyfile` `basicauth` block.
 4. **Shared staging token.** `GREYWATCH_API_TOKEN` is one secret shared by all
    dashboard/API callers in this deployment. Agent API keys are available for
    ingestion-only integrations and can be revoked or rotated, but they do not

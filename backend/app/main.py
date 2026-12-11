@@ -539,7 +539,7 @@ class RateLimitMiddleware:
 #
 # Identity is the ASGI peer unless that peer is a configured trusted proxy.
 # Only then are forwarding headers consulted: ``X-Greywatch-Client-IP`` first
-# (set by the supplied Caddyfile), then the right-most ``X-Forwarded-For`` hop
+# (set by the supplied deploy/Caddyfile), then the right-most ``X-Forwarded-For`` hop
 # (the only value a correct proxy adds; client-supplied values to its left are
 # ignored). Untrusted peers can never spoof the bucket key.
 

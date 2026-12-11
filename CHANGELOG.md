@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Moved deployment config (Dockerfiles, Caddyfiles, systemd unit) into
+  deploy/ and the logo into docs/images/.
+
 ### Added: source IP intelligence and a demo
 
 - **Enrichment for every source IP** (`backend/app/intel.py`): scope labels

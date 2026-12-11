@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/logo.svg" width="72" alt="Greywatch">
+  <img src="docs/images/logo.svg" width="72" alt="Greywatch">
 </p>
 
 <h1 align="center">Greywatch</h1>

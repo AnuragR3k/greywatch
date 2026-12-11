@@ -1,8 +1,8 @@
 # Caddy config for `docker compose up`.
 #
-# Mirrors the production Caddyfile at the repository root, minus TLS: the
+# Mirrors the production Caddyfile at deploy/Caddyfile, minus TLS: the
 # compose stack publishes plain HTTP on 127.0.0.1:8080 for local use. To
-# expose it beyond this host, put it behind TLS (or use the root Caddyfile).
+# expose it beyond this host, put it behind TLS (or use deploy/Caddyfile).
 #
 # Values come from the environment (see .env.example):
 #   GREYWATCH_DASHBOARD_USER  dashboard username
