@@ -23,7 +23,7 @@ RUN pip install -r backend/requirements.txt
 COPY backend/app backend/app
 # Bundled Sigma rule pack (Greywatch rules + vendored SigmaHQ rules).
 COPY rules/sigma rules/sigma
-COPY scripts/gw_migrate scripts/gw_db_backup.py scripts/
+COPY scripts/gw_migrate scripts/gw_db_backup.py scripts/intel_fetch.py scripts/
 
 USER greywatch
 VOLUME ["/data"]

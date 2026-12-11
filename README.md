@@ -17,8 +17,10 @@
 </p>
 
 <p align="center">
-  <img src="frontend/public/dashboard-preview.webp" width="880" alt="Greywatch dashboard: KPI tiles, event-volume chart, activity heatmap, recent alerts, and the triage queue.">
+  <img src="docs/images/demo.gif" width="880" alt="Demo: an SSH password spray from a blocklisted IP raises a built-in and a Sigma alert, a login from a Tor exit node raises a critical alert, and the alert drawer shows the source's country, network, reputation, history and the exact raw log lines.">
 </p>
+
+<p align="center"><sub>Recorded from the real console with <code>scripts/record_demo.sh</code>: a scripted attack replayed through the ingest API.</sub></p>
 
 ---
 
@@ -33,7 +35,8 @@ You deploy it, point it at the journal and Suricata, and go to bed.
 - Ingests log lines over an HTTP API and normalizes them into one event model.
 - Reads authentication events (SSH, PAM, sudo) from the systemd journal.
 - Reads Suricata `eve.json` (alerts, DNS, HTTP, TLS, flow).
-- Runs **Sigma rules natively**: 142 ship with it (8 written for Greywatch, 134 from SigmaHQ), and any `.yml` you drop in `rules/sigma/` is live after a reload.
+- Runs **Sigma rules natively**: 144 ship with it (10 written for Greywatch, 134 from SigmaHQ), and any `.yml` you drop in `rules/sigma/` is live after a reload.
+- **Enriches every source IP** with country, ASN, blocklist hits (FireHOL, Spamhaus DROP, Tor exits, blocklist.de) and what this host has already seen from it. Local lookups only: no API keys, no per-alert network calls.
 - Runs seven built-in detection rules plus one correlation rule, with the raw evidence attached to every alert.
 - Delivers alerts to webhooks and email, with retries, a durable outbox, and a delivery log.
 - Lets you search events, open an alert, read the exact raw logs behind it, and resolve it.
@@ -67,6 +70,12 @@ git clone https://github.com/AnuragR3k/greywatch.git
 cd greywatch
 cp .env.example .env    # set the API token and the dashboard login (instructions inside)
 docker compose up -d --build
+```
+
+Optional but recommended: add GeoIP, ASN and blocklist data (free, no account), refreshed daily:
+
+```bash
+docker compose --profile intel up -d
 ```
 
 Open http://127.0.0.1:8080 and sign in with the dashboard credential. The
@@ -144,7 +153,7 @@ Greywatch compiles [Sigma](https://sigmahq.io) YAML in-process, with no converte
 
 | Pack | Rules | Highlights |
 |---|---|---|
-| `rules/sigma/greywatch/` | 8 | SSH password spraying (`count(username) by source_ip >= 5`), root SSH logins, sudo root shells and GTFOBins escapes, sudo access to `/etc/shadow`, Suricata exploit/C2 signatures, reverse-shell ports, Tor and DNS-tunnelling lookups |
+| `rules/sigma/greywatch/` | 10 | SSH password spraying (`count(username) by source_ip >= 5`), root SSH logins, successful logins from blocklisted or Tor addresses, sudo root shells and GTFOBins escapes, sudo access to `/etc/shadow`, Suricata exploit/C2 signatures and IDS alerts from blocklisted sources, reverse-shell ports, Tor and DNS-tunnelling lookups |
 | `rules/sigma/sigmahq/` | 134 | The SigmaHQ Linux, network and emerging-threat rules Greywatch can evaluate: reverse shells, privileged user creation, log tampering, PwnKit, about 100 web-exploit and C2 rules over Suricata HTTP, malware DNS |
 
 ```bash
@@ -153,6 +162,20 @@ python -m backend.app.sigma validate --strict                           # what l
 ```
 
 Rules that need telemetry Greywatch does not collect (process creation, auditd, Windows) are skipped with the reason, never half-applied. **Settings → Detection rules** in the console lists every rule, its ATT&CK techniques, open alerts and skipped files, and can reload rules without a restart. Full guide: [docs/SIGMA.md](docs/SIGMA.md).
+
+## Source IP intelligence
+
+Every alert, incident and webhook carries what is known about its source address:
+
+| | Source | Notes |
+|---|---|---|
+| Scope | built in | private, loopback, CGNAT, documentation and reserved ranges are labelled and never looked up further |
+| Country, continent | [DB-IP Lite](https://db-ip.com) (CC BY 4.0) or MaxMind GeoLite2 | `.mmdb` file in the intel directory |
+| ASN and network owner | DB-IP Lite ASN or GeoLite2-ASN | |
+| Reputation | [FireHOL](https://iplists.firehol.org) Level 1, Tor exit nodes, blocklist.de SSH, or any `.netset`/`.ipset` you add | checked only for public addresses (FireHOL Level 1 includes private "bogon" ranges) |
+| Local history | this Greywatch database | first/last seen, event types, distinct usernames, alerts |
+
+`python3 scripts/intel_fetch.py` (or `docker compose --profile intel up -d`) downloads everything; files are hot-reloaded within a minute. Sigma rules can use the enrichment as fields (`source_country`, `source_asn`, `source_lists`, `source_tor`, `source_listed` ...), which is how the bundled rule flags a *successful* SSH login from a blocklisted or Tor address as critical. `GET /api/v1/intel/ip/{ip}` answers ad-hoc lookups. Full guide: [docs/INTEL.md](docs/INTEL.md).
 
 ## Security model
 
@@ -169,9 +192,9 @@ Greywatch is single-operator, self-hosted software for a single host. It is not 
 ## Tests
 
 ```bash
-python -m pytest backend/tests -q              # 1,200+ backend tests
+python -m pytest backend/tests -q              # 1,250+ backend tests
 cd frontend && npm run lint && npm run build   # lint + production build
-cd frontend && npm run test:e2e                # 19 Playwright end-to-end tests
+cd frontend && npm run test:e2e                # 21 Playwright end-to-end tests
 ```
 
 CI runs all of these on every push, plus strict validation of every bundled Sigma rule, `pip-audit`, `npm audit`, Bandit, and a Docker Compose smoke test that boots the stack and checks auth, token injection and the SSRF guard through Caddy. Security findings and their fixes are tracked in [docs/SECURITY_FINDINGS.md](docs/SECURITY_FINDINGS.md). The Suricata tests use synthetic records; Greywatch has not yet been run against a live Suricata instance.
@@ -193,7 +216,7 @@ CI runs all of these on every push, plus strict validation of every bundled Sigm
 - [x] Docker Compose setup.
 - [x] Sigma rule support with a bundled SigmaHQ pack.
 - [ ] Sigma correlation rules.
-- [ ] GeoIP / IP reputation on source addresses.
+- [x] GeoIP, ASN and IP reputation on source addresses.
 
 ## FAQ
 
