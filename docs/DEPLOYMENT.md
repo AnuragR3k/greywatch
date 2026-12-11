@@ -712,7 +712,8 @@ Use this when a change (code or config) must be undone.
 5. Verify `/health` returns 200 and a known alert/incident is readable over HTTPS.
 
 If a config change caused the issue, revert the corresponding env var or
-`deploy/Caddyfile` placeholder and restart.
+Caddyfile placeholder (`/etc/caddy/Caddyfile` on the server, copied from
+`deploy/Caddyfile`) and restart.
 
 ---
 
@@ -840,7 +841,8 @@ VPS deployment:
    as root on the target host to produce `/etc/greywatch/greywatch.env`. The
    same token must be set in Caddy's environment.
 3. **Caddy basicauth hash.** The operator must run `caddy hash-password` and
-   insert the hash into the `deploy/Caddyfile` `basicauth` block.
+   insert the hash into the `basicauth` block of `/etc/caddy/Caddyfile`
+   (copied from `deploy/Caddyfile`).
 4. **Shared staging token.** `GREYWATCH_API_TOKEN` is one secret shared by all
    dashboard/API callers in this deployment. Agent API keys are available for
    ingestion-only integrations and can be revoked or rotated, but they do not

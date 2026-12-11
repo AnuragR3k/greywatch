@@ -539,9 +539,10 @@ class RateLimitMiddleware:
 #
 # Identity is the ASGI peer unless that peer is a configured trusted proxy.
 # Only then are forwarding headers consulted: ``X-Greywatch-Client-IP`` first
-# (set by the supplied deploy/Caddyfile), then the right-most ``X-Forwarded-For`` hop
-# (the only value a correct proxy adds; client-supplied values to its left are
-# ignored). Untrusted peers can never spoof the bucket key.
+# (set by both supplied Caddyfiles in deploy/), then the right-most
+# ``X-Forwarded-For`` hop (the only value a correct proxy adds; client-supplied
+# values to its left are ignored). Untrusted peers can never spoof the bucket
+# key.
 
 PREAUTH_RATE_LIMIT_DEFAULT = 120          # requests/min per client identity
 PREAUTH_RATE_BURST_MULTIPLIER_DEFAULT = 2
