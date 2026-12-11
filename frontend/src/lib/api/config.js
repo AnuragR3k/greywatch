@@ -84,6 +84,8 @@ export const API_PATHS = {
   adminNotificationTest: '/api/v1/admin/notifications/test',
   rules: '/api/v1/rules',
   rulesReload: '/api/v1/rules/reload',
+  intelStatus: '/api/v1/intel/status',
+  intelIp: (ip) => `/api/v1/intel/ip/${encodeURIComponent(ip)}`,
 }
 
 export const ALERT_STATUSES = ['open', 'closed', 'all']

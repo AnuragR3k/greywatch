@@ -14,6 +14,9 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$REPO_ROOT"
 
 export GREYWATCH_DB="${GREYWATCH_DB:-/tmp/gw-e2e.db}"
+# Deterministic threat-intel data (tiny GeoIP/ASN/blocklist fixtures) so the
+# enrichment UI is exercised without network downloads.
+export GREYWATCH_INTEL_DIR="${GREYWATCH_INTEL_DIR:-$REPO_ROOT/backend/tests/fixtures/intel}"
 # Start from a clean, isolated database so e2e runs are deterministic and never
 # touch production data/greywatch.db.
 rm -f "$GREYWATCH_DB"

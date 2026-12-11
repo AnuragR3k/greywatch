@@ -85,6 +85,42 @@ jobs:
           python -m backend.app.sigma test rules/sigma sample-logs/eve.json | tee /tmp/eve.txt
           grep -q "ALERT SIGMA_GW_SURICATA_EXPLOIT_OR_C2_SIGNATURE" /tmp/eve.txt
 
+  intel-download:
+    name: Threat-intel download (informational)
+    runs-on: ubuntu-latest
+    # Depends on third-party download servers, so a failure here is reported
+    # but never blocks a merge.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+          cache: 'pip'
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install dependencies
+        run: python -m pip install -r backend/requirements.txt
+
+      - name: Download DB-IP Lite and FireHOL lists
+        run: python scripts/intel_fetch.py --dir /tmp/intel
+
+      - name: Look up known addresses
+        env:
+          GREYWATCH_INTEL_DIR: /tmp/intel
+        run: |
+          python - <<'PY'
+          from backend.app import intel
+          google = intel.lookup("8.8.8.8")
+          print(google)
+          assert google["country_code"] == "US" and google["asn"] == 15169
+          status = intel.store().status()
+          print({item["id"]: item["entries"] for item in status["lists"]})
+          assert len(status["lists"]) == 3 and all(item["entries"] > 0 for item in status["lists"])
+          assert intel.lookup("10.0.0.1")["lists"] == []
+          PY
+
   frontend-checks:
     name: Frontend checks
     runs-on: ubuntu-latest

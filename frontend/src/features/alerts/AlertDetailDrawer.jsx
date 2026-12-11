@@ -12,6 +12,7 @@ import { ErrorState } from '@/components/ui/State'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { describeApiError } from '@/lib/api/errors'
 import { formatClock, formatDateTime } from '@/lib/format/datetime'
+import { IntelInline, SourceIntelPanel } from '@/features/intel/IpIntel'
 import { alertDetailFields, alertRuleLabel, categorizeEvent, eventPreview, eventSourceLabel, eventSourceTone } from '@/lib/format/telemetry'
 
 export function AlertDetailDrawer({ alertId, onClose, onResolved }) {
@@ -62,6 +63,8 @@ export function AlertDetailDrawer({ alertId, onClose, onResolved }) {
 
           <FieldGrid fields={alertDetailFields(alert)} />
 
+          <SourceIntelPanel ip={alert.source_ip} intel={alert.source_intel} history={data.source_history} />
+
           <div>
             <div className="mb-2 flex items-center justify-between">
               <h3 className="text-[14px] font-semibold uppercase tracking-wider text-text-muted">Evidence</h3>
@@ -83,7 +86,11 @@ export function AlertDetailDrawer({ alertId, onClose, onResolved }) {
                         <span className="font-mono text-[15px] text-text-secondary">{formatDateTime(ev.timestamp)}</span>
                         <Badge tone={eventSourceTone(ev.source)}>{eventSourceLabel(ev.source)}</Badge>
                         <Badge tone={cat.tone === 'critical' ? 'critical' : 'info'}>{cat.category}</Badge>
+                        {ev.source_ip && ev.source_ip !== alert.source_ip && (
+                          <span className="font-mono text-[13px] text-text-muted">{ev.source_ip}</span>
+                        )}
                       </div>
+                      {ev.source_ip && ev.source_ip !== alert.source_ip && <IntelInline intel={ev.source_intel} className="mb-1.5" />}
                       <pre className="max-h-40 overflow-auto whitespace-pre-wrap break-words font-mono text-[15px] leading-relaxed text-text-secondary">{eventPreview(ev)}</pre>
                     </li>
                   )

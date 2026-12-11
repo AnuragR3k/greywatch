@@ -32,6 +32,8 @@ services:
       # To add your own, mount a directory and list both, separated by ':'.
       GREYWATCH_SIGMA_ENABLED: ${GREYWATCH_SIGMA_ENABLED:-1}
       GREYWATCH_SIGMA_RULES_DIR: ${GREYWATCH_SIGMA_RULES_DIR:-/app/rules/sigma}
+      # GeoIP / ASN / blocklists are read from /data/intel (see the intel profile).
+      GREYWATCH_INTEL_ENABLED: ${GREYWATCH_INTEL_ENABLED:-1}
       # Optional: replay Suricata's eve.json (mount it at /logs/eve.json).
       GREYWATCH_SURICATA_ENABLED: ${GREYWATCH_SURICATA_ENABLED:-0}
       GREYWATCH_SURICATA_EVE_PATH: /logs/eve.json
@@ -69,6 +71,33 @@ services:
     volumes:
       - greywatch-data:/data
       - ${GREYWATCH_SURICATA_EVE_DIR:-./sample-logs}:/logs:ro
+    healthcheck:
+      disable: true
+    networks: [greywatch]
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+
+  # Optional daily refresh of GeoIP (DB-IP Lite), ASN and FireHOL blocklists
+  # into /data/intel. The API picks new files up within a minute.
+  #   docker compose --profile intel up -d
+  intel:
+    profiles: [intel]
+    build:
+      context: .
+      dockerfile: docker/api.Dockerfile
+    restart: unless-stopped
+    command:
+      - sh
+      - -c
+      - while true; do python scripts/intel_fetch.py --dir /data/intel || true; sleep 86400; done
+    environment:
+      GREYWATCH_DB: /data/greywatch.db
+    volumes:
+      - greywatch-data:/data
     healthcheck:
       disable: true
     networks: [greywatch]

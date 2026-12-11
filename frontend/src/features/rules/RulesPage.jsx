@@ -61,12 +61,13 @@ function normalize(data) {
       : 'Any matching event',
     detail: [rule.logsource, rule.file].filter(Boolean).join(' · '),
     status: rule.status,
+    requiresIntel: Boolean(rule.requires_intel),
     openAlerts: rule.open_alerts ?? 0,
   }))
   return [...builtin, ...sigma]
 }
 
-function RuleRow({ rule }) {
+function RuleRow({ rule, intelAvailable }) {
   return (
     <tr className="border-b border-border-card/60 align-top last:border-b-0 hover:bg-white/[0.015]">
       <td className="px-4 py-3">
@@ -80,6 +81,14 @@ function RuleRow({ rule }) {
         </Badge>
         {rule.status && rule.status !== 'stable' && (
           <p className="mt-1 text-[12px] text-text-muted">{rule.status}</p>
+        )}
+        {rule.requiresIntel && (
+          <p
+            className={cn('mt-1 text-[12px]', intelAvailable ? 'text-text-muted' : 'text-[#fcd34d]')}
+            title={intelAvailable ? 'Uses GeoIP / blocklist data' : 'Inactive until threat-intel data is installed (scripts/intel_fetch.py)'}
+          >
+            {intelAvailable ? 'uses threat intel' : 'needs threat intel'}
+          </p>
         )}
       </td>
       <td className="px-4 py-3">
@@ -309,7 +318,7 @@ export function RulesPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {visible.map((rule) => <RuleRow key={rule.key} rule={rule} />)}
+                    {visible.map((rule) => <RuleRow key={rule.key} rule={rule} intelAvailable={Boolean(data?.intel_available)} />)}
                   </tbody>
                 </table>
               </div>

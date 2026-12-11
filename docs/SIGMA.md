@@ -5,11 +5,11 @@ Greywatch runs [Sigma](https://sigmahq.io) rules natively. Drop a `.yml` file in
 backend: the YAML is compiled in-process and evaluated in the same ingest
 transaction as the built-in rules.
 
-It ships with **142 rules** out of the box:
+It ships with **144 rules** out of the box:
 
 | Pack | Rules | What it covers |
 |---|---|---|
-| `rules/sigma/greywatch/` | 8 | Rules written for Greywatch's own events: SSH password spraying, root SSH logins, sudo root shells, GTFOBins escapes, sudo access to `/etc/shadow`/sudoers, Suricata exploit/C2 signatures, reverse-shell ports, Tor and DNS-tunnelling lookups |
+| `rules/sigma/greywatch/` | 10 | Rules written for Greywatch's own events: SSH password spraying, root SSH logins, successful SSH logins from blocklisted or Tor addresses, sudo root shells, GTFOBins escapes, sudo access to `/etc/shadow`/sudoers, Suricata exploit/C2 signatures, IDS alerts from blocklisted sources, reverse-shell ports, Tor and DNS-tunnelling lookups |
 | `rules/sigma/sigmahq/` | 134 | Every [SigmaHQ](https://github.com/SigmaHQ/sigma) rule (Linux, network, emerging threats) that Greywatch can evaluate at level `medium` or above: 26 Linux rules (reverse shells, privileged user creation, log tampering, sshd/sudo/PwnKit exploits), 71 web exploitation rules for specific CVEs and 25 proxy/C2 rules over Suricata HTTP, and 12 DNS/network rules (Cobalt Strike, malware and crypto-mining domains) |
 
 ## How it works
@@ -120,6 +120,21 @@ Network rules can also read the raw Suricata EVE JSON:
 | `cs-host`, `c-useragent`, `cs-method`, `sc-status`, `cs-referer` | `http.hostname`, `http.http_user_agent`, ... |
 | `sni`, `ja3`, `ja3s` | `tls.sni`, `tls.ja3.hash`, `tls.ja3s.hash` |
 | any `dns.*`, `http.*`, `tls.*`, `alert.*`, `flow.*` ... path | that EVE field (arrays are searched element-wise) |
+
+Source-IP enrichment ([docs/INTEL.md](INTEL.md)) is available on every event
+with a source IP:
+
+| Field | Value |
+|---|---|
+| `source_country` / `source_country_name` | ISO code (`NL`) / name |
+| `source_asn`, `source_as_org` | `204957`, network owner |
+| `source_lists` | ids of matching blocklists (`firehol_level1`, `tor_exits` ...) |
+| `source_listed`, `source_tor` | `true` / `false` |
+| `source_scope` | `public`, `private`, `loopback`, `cgnat`, `documentation` ... |
+
+Rules that use these are marked *uses threat intel* in the console, or
+*needs threat intel* when no GeoIP/blocklist data is installed, because they
+cannot fire until it is.
 
 A field outside these lists makes the rule skipped
 (`field 'CommandLine' is not available in Greywatch events`).

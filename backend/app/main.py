@@ -41,7 +41,7 @@ from .siem import (
 from . import collector
 from . import suricata
 from . import notify
-from . import rules, sigma, siem
+from . import intel, rules, sigma, siem
 from .agents import _audit_log
 from .migration_state import ensure_database_file_exists, inspect_path, DatabaseState
 from .migrations.runner import migrate, MigrationError, MigrationStateError, MigrationConflictError
@@ -1388,6 +1388,17 @@ def get_events(
     return {"count": len(events), "events": events}
 
 
+def _with_intel(rows: list[dict], key: str = "source_ip") -> list[dict]:
+    """Attach compact source-IP enrichment to each row (never raises)."""
+    for row in rows:
+        try:
+            row["source_intel"] = intel.compact(row.get(key))
+        except Exception:  # pragma: no cover - enrichment is best-effort
+            logger.exception("intel enrichment failed")
+            row["source_intel"] = None
+    return rows
+
+
 @app.get("/api/v1/alerts", tags=["alerts"])
 def get_alerts(
     status: Literal["open", "closed", "all"] = "open",
@@ -1404,7 +1415,7 @@ def get_alerts(
     return {
         "count": len(alerts),
         "total": count_alerts(status=status, source_ip=source_ip),
-        "alerts": alerts,
+        "alerts": _with_intel(alerts),
     }
 
 
@@ -1413,6 +1424,12 @@ def get_alert(alert_id: int):
     result = get_alert_detail(alert_id)
     if result is None:
         raise HTTPException(status_code=404, detail="Alert not found")
+    alert = result.get("alert") if isinstance(result, dict) else None
+    if isinstance(alert, dict):
+        _with_intel([alert])
+        result["source_history"] = _ip_history(alert.get("source_ip"))
+    if isinstance(result, dict):
+        _with_intel(result.get("evidence_events") or [])
     return result
 
 
@@ -1450,7 +1467,7 @@ def get_incidents(
     return {
         "count": len(incidents),
         "total": count_incidents(status=status, source_ip=source_ip),
-        "incidents": incidents,
+        "incidents": _with_intel(incidents),
     }
 
 
@@ -1460,6 +1477,9 @@ def get_incident_endpoint(incident_id: int):
     result = get_incident(incident_id)
     if result is None:
         raise HTTPException(status_code=404, detail="Incident not found")
+    _with_intel([result])
+    _with_intel(result.get("related_events") or [])
+    result["source_history"] = _ip_history(result.get("source_ip"))
     return result
 
 
@@ -1841,7 +1861,43 @@ def _rules_payload(result: "sigma.LoadResult") -> dict:
         for item in status["skipped"]
     ]
     status["directories"] = [sigma.display_path(Path(d)) for d in status["directories"]]
-    return {"builtin": builtin, "sigma": sigma_rules, "sigma_status": status}
+    try:
+        intel_available = intel.store().has_data
+    except Exception:  # pragma: no cover
+        intel_available = False
+    return {
+        "builtin": builtin,
+        "sigma": sigma_rules,
+        "sigma_status": status,
+        "intel_available": intel_available,
+    }
+
+
+def _ip_history(ip: str | None) -> dict | None:
+    if intel.parse_ip(ip) is None:
+        return None
+    try:
+        with siem._connection() as connection:
+            return intel.history(connection, str(ip))
+    except sqlite3.Error:
+        return None
+
+
+@app.get("/api/v1/intel/status", tags=["intel"])
+def intel_status():
+    """Which GeoIP / ASN databases and blocklists are loaded, with attribution."""
+    return intel.store().status()
+
+
+@app.get("/api/v1/intel/ip/{ip}", tags=["intel"])
+def intel_ip(ip: str):
+    """Everything known about one IP: scope, geo, ASN, blocklists, local history."""
+    result = intel.lookup(ip)
+    if result is None:
+        raise HTTPException(status_code=400, detail="Not a valid IP address")
+    result["history"] = _ip_history(result["ip"])
+    result["attribution"] = intel.store().status()["attribution"]
+    return result
 
 
 @app.get("/api/v1/rules", tags=["rules"])

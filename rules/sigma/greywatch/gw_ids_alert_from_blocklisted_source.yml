@@ -1,0 +1,25 @@
+title: IDS Alert From A Blocklisted Source
+id: b4492366-58c7-4ad7-90de-5d526a4e5d80
+status: stable
+description: >-
+  Suricata raised an alert for traffic from an address that is already on a
+  threat-intel blocklist. The combination of a known-bad source and a
+  matching signature is a much stronger signal than either alone.
+references:
+    - https://iplists.firehol.org/
+    - https://attack.mitre.org/techniques/T1190/
+author: Anurag Raghatwan
+date: 2026-12-11
+tags:
+    - attack.initial-access
+    - attack.t1190
+logsource:
+    product: suricata
+    category: ids
+detection:
+    selection:
+        source_listed: true
+    condition: selection
+falsepositives:
+    - Shared hosting or VPN ranges that also appear on aggregate lists
+level: high

@@ -7,6 +7,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added: source IP intelligence and a demo
+
+- **Enrichment for every source IP** (`backend/app/intel.py`): scope labels
+  (private, loopback, CGNAT, documentation, reserved ...), country and ASN from
+  DB-IP Lite or MaxMind GeoLite2, blocklist hits (FireHOL Level 1, Tor exits,
+  blocklist.de SSH, or any `.netset`/`.ipset`), and local history (first/last
+  seen, event types, distinct usernames, alerts). Only public addresses are
+  checked against lists, because FireHOL Level 1 includes private bogon ranges.
+- Attached as `source_intel` / `source_history` to alerts, evidence events,
+  incidents and webhook payloads. New `GET /api/v1/intel/status` and
+  `GET /api/v1/intel/ip/{ip}`.
+- **Sigma fields** `source_country`, `source_asn`, `source_as_org`,
+  `source_lists`, `source_tor`, `source_listed`, `source_scope`. Two new rules:
+  a successful SSH login from a blocklisted or Tor address (critical), and
+  Suricata alerts from blocklisted sources. Rules that need intel data are
+  flagged in the console until it is installed.
+- **`scripts/intel_fetch.py`** downloads DB-IP Lite (CC BY 4.0, no account)
+  and the FireHOL lists with validated, atomic replacement and a
+  previous-month fallback; files are hot-reloaded within a minute.
+  `docker compose --profile intel` refreshes them daily.
+- **Console:** country, ASN and blocklist badges in alert and incident tables,
+  a Source panel in both drawers, a Threat intel panel in Settings, and the
+  DB-IP attribution wherever results appear.
+- **Demo GIF** at the top of the README, recorded from the real console by
+  `scripts/record_demo.sh` (a scripted attack replayed through the API).
+- CI: an informational job runs the real intel download and checks a lookup.
+- New dependency: `maxminddb`. New settings: `GREYWATCH_INTEL_DIR`,
+  `GREYWATCH_INTEL_ENABLED`.
+
 ### Added — Sigma rule support
 
 - **Native Sigma engine** (`backend/app/sigma.py`): compiles Sigma YAML
