@@ -321,4 +321,4 @@ GREYWATCH_RATE_LIMIT_ENABLED=0
   request-body limits.
 - [Staging deployment](DEPLOYMENT.md) — environment setup and verification
   checklist.
-- [Project state](PROJECT_STATE.md) — implementation snapshot.
+- [Security findings](SECURITY_FINDINGS.md) — audit register and fixes.

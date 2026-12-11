@@ -14,3 +14,14 @@ dist/
 
 # Generated Playwright test output
 /frontend/test-results/
+
+# Local planning and tooling files (keep out of the public repo)
+/plan.md
+/memory/
+/reports/
+/.claude/
+/CLAUDE.md
+/AGENTS.md
+
+# At-rest encryption key for webhook secrets (created next to the database)
+greywatch-secret.key
