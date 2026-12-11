@@ -101,17 +101,26 @@ export function activityHeatmap(events, now = Date.now(), maxDays = 7) {
   }
 
   const oldest = Math.min(...usable.map((u) => u.t))
-  const coveredDays = Math.max(1, Math.ceil((now - oldest) / DAY_MS))
-  const days = Math.min(maxDays, coveredDays)
-
   const today = new Date(now)
   today.setHours(0, 0, 0, 0)
+  const oldestDay = new Date(oldest)
+  oldestDay.setHours(0, 0, 0, 0)
+  // Calendar days spanned (not 24h periods), so an event from late yesterday
+  // still gets its row even when less than a day has passed.
+  const coveredDays = Math.round((today - oldestDay) / DAY_MS) + 1
+  const days = Math.min(maxDays, Math.max(1, coveredDays))
+
+  // Rows and events must be keyed by the same *local* calendar date.
+  // toISOString() is UTC: east of UTC (e.g. IST) local midnight falls on the
+  // previous UTC day, so no event ever matched a row and the grid stayed empty.
+  const localKey = (date) =>
+    `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 
   const rows = []
   for (let offset = days - 1; offset >= 0; offset -= 1) {
     const date = new Date(today.getFullYear(), today.getMonth(), today.getDate() - offset)
     rows.push({
-      key: date.toISOString().slice(0, 10),
+      key: localKey(date),
       day: date.toLocaleDateString('en-GB', { weekday: 'short' }),
       date: date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }),
       cells: Array.from({ length: 12 }, () => 0),
@@ -121,8 +130,7 @@ export function activityHeatmap(events, now = Date.now(), maxDays = 7) {
   const byKey = new Map(rows.map((row) => [row.key, row]))
   for (const { t } of usable) {
     const date = new Date(t)
-    const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
-    const row = byKey.get(key)
+    const row = byKey.get(localKey(date))
     if (!row) continue
     row.cells[Math.min(11, Math.floor(date.getHours() / 2))] += 1
   }

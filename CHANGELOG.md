@@ -30,8 +30,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Console:** country, ASN and blocklist badges in alert and incident tables,
   a Source panel in both drawers, a Threat intel panel in Settings, and the
   DB-IP attribution wherever results appear.
-- **Demo GIF** at the top of the README, recorded from the real console by
-  `scripts/record_demo.sh` (a scripted attack replayed through the API).
+- **Demo** at the top of the README (GIF plus a full-quality MP4).
+  `scripts/record_demo.sh` replays a scripted attack through the API, records
+  the real console in Chrome with cursor telemetry, and renders it with
+  [Recordly](https://github.com/webadderallorg/Recordly): auto zoom on each
+  click, a smoothed cursor and a wallpaper frame.
+
+### Fixed
+
+- Overview KPIs dropped to zero after the top-bar refresh, because the 24h
+  window still ended at the time the page loaded. It now ends at the latest
+  events fetch.
+- The activity heatmap was empty east of UTC (for example in IST): days were
+  keyed by UTC date but events by local date. It also now shows yesterday's
+  row for events from late yesterday even when less than 24h have passed.
 - CI: an informational job runs the real intel download and checks a lookup.
 - New dependency: `maxminddb`. New settings: `GREYWATCH_INTEL_DIR`,
   `GREYWATCH_INTEL_ENABLED`.
