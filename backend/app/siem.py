@@ -10,7 +10,7 @@ from pathlib import Path
 import re
 import sqlite3
 
-from . import rules
+from . import rules, sigma
 from .rules import (
     BRUTE_FORCE_THRESHOLD,
     BRUTE_FORCE_WINDOW_MINUTES,
@@ -648,6 +648,8 @@ def evaluate_detections(
     * ``SSH_LOGIN_NEW_SOURCE`` -- successful SSH login from a first-seen source.
     * ``PORT_SCAN`` -- one source hitting many destination ports (Suricata flow).
     * ``PAM_AUTH_FAILURE_BURST`` -- repeated non-sudo PAM failures.
+    * ``SIGMA_*`` -- every loaded Sigma rule (:mod:`backend.app.sigma`), with
+      its matched events linked as evidence.
     * ``SSH_BRUTE_FORCE_THEN_SUCCESS`` -- repeated ``ssh_login_failed`` from one
       source followed by a subsequent ``ssh_login_success`` (correlation rule).
 
@@ -667,6 +669,8 @@ def evaluate_detections(
     new_alerts.extend(_detect_ssh_login_new_source(inserted_events, connection))
     new_alerts.extend(_detect_port_scan(inserted_events, connection))
     new_alerts.extend(_detect_pam_auth_failure_burst(events, connection))
+    # Sigma rules (community + custom). Errors inside one rule are contained.
+    new_alerts.extend(sigma.evaluate(inserted_events, connection))
     # Correlation rules run last over the just-stored events so a success that
     # completes a pattern can see failures stored earlier in the same batch.
     new_incidents = _correlate_ssh_brute_force_then_success(events, connection)
@@ -2025,6 +2029,10 @@ def ingest_lines(
     parsed_events: list[dict] = []
     for i, line in enumerate(lines):
         event = parse_auth_line(line)
+        if event is None:
+            # Not a recognized auth event: keep it only if a loaded Sigma rule
+            # matches it (stored as a generic ``linux_log`` event).
+            event = sigma.match_unparsed_line(line)
         if event is None:
             continue
         eid = event_ids[i] if event_ids is not None else None
