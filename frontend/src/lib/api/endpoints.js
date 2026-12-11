@@ -286,3 +286,13 @@ export async function fetchAuditLog({
     entries: Array.isArray(data?.entries) ? data.entries : [],
   }
 }
+
+/* GET /api/v1/rules -> { builtin[], sigma[], sigma_status: { enabled, loaded, skipped[], directories[] } } */
+export function fetchRules(options = {}) {
+  return get(API_PATHS.rules, options)
+}
+
+/* POST /api/v1/rules/reload -> same shape as fetchRules */
+export function reloadRules(options = {}) {
+  return post(API_PATHS.rulesReload, {}, options)
+}

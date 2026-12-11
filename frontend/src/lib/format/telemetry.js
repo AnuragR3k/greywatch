@@ -171,8 +171,16 @@ export function isSuricataAlert(alert) {
   return alert?.rule_id === SURICATA_ALERT_RULE
 }
 
+export const SIGMA_RULE_PREFIX = 'SIGMA_'
+
+export function isSigmaRule(ruleId) {
+  return String(ruleId || '').startsWith(SIGMA_RULE_PREFIX)
+}
+
 export function alertRuleLabel(ruleId) {
   if (!hasValue(ruleId)) return 'Unknown rule'
+  // Sigma ids mirror the rule file name; keep it recognizable as a file.
+  if (isSigmaRule(ruleId)) return `Sigma · ${String(ruleId).slice(SIGMA_RULE_PREFIX.length)}`
   return RULE_LABELS[ruleId] || String(ruleId).replace(/_/g, ' ').toLowerCase()
 }
 

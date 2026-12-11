@@ -12,6 +12,7 @@ import {
   Settings,
   UserRound,
   BellRing,
+  Crosshair,
 } from 'lucide-react'
 
 export const LANDING_PATH = '/dashboard'
@@ -40,6 +41,17 @@ export const NOTIFICATIONS_ITEM = {
   subtitle: 'Alert delivery targets, routing, and delivery log',
 }
 
+// Settings sub-section listing every detection rule (built-in + Sigma).
+export const RULES_ITEM = {
+  key: 'rules',
+  label: 'Detection rules',
+  path: '/dashboard/settings/rules',
+  navPath: '/dashboard/settings',
+  icon: Crosshair,
+  title: 'Detection rules',
+  subtitle: 'Built-in rules and Sigma rules, with what was skipped and why',
+}
+
 export const NAV_ITEMS = [
   { key: 'overview', label: 'Overview', path: '/dashboard', icon: LayoutDashboard, title: 'Overview', subtitle: 'Operating state, detections, and collector health' },
   { key: 'alerts', label: 'Alerts', path: '/dashboard/alerts', icon: ShieldAlert, title: 'Alerts', subtitle: 'Detected alerts requiring investigation' },
@@ -53,6 +65,7 @@ export const NAV_ITEMS = [
 
 export function navItemForPath(path) {
   if (path.startsWith(NOTIFICATIONS_ITEM.path)) return NOTIFICATIONS_ITEM
+  if (path.startsWith(RULES_ITEM.path)) return RULES_ITEM
   if (path.startsWith(PROFILE_ITEM.path)) return PROFILE_ITEM
   const exact = NAV_ITEMS.find((item) => item.path === path)
   if (exact) return exact

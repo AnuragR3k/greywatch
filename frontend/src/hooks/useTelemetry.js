@@ -33,6 +33,8 @@ import {
   deleteNotificationTarget,
   fetchNotificationDeliveries,
   sendTestNotification,
+  fetchRules,
+  reloadRules,
 } from '@/lib/api/endpoints'
 
 export function useHealth() {
@@ -151,6 +153,13 @@ export function useNotificationDeliveries(targetId, { pageSize = 10, page = 1 } 
     data: data?.deliveries ?? null,
     total: data?.total ?? 0,
   }
+}
+
+/* ----------------------------------------------------------- detection rules */
+
+/** Built-in and Sigma detection rules, plus Sigma files that were skipped. */
+export function useRules() {
+  return useResource((o = {}) => fetchRules({ signal: o.signal }), 'rules')
 }
 
 /* ------------------------------------------------------------- admin reads */
@@ -299,4 +308,8 @@ export function useDeleteNotificationTarget() {
 
 export function useTestNotification() {
   return useMutation((payload) => sendTestNotification(payload))
+}
+
+export function useReloadRules() {
+  return useMutation(() => reloadRules())
 }

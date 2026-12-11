@@ -14,6 +14,7 @@ import { SuricataPage } from '@/features/collectors/SuricataPage'
 import { AgentsPage } from '@/features/agents/AgentsPage'
 import { ProfilePage } from '@/features/profile/ProfilePage'
 import { SettingsPage } from '@/features/settings/SettingsPage'
+import { RulesPage } from '@/features/rules/RulesPage'
 import { NotificationsPage } from '@/features/notifications/NotificationsPage'
 
 function renderView(path, onNavigate) {
@@ -25,6 +26,7 @@ function renderView(path, onNavigate) {
   if (path.startsWith('/dashboard/agents')) return <AgentsPage />
   if (path.startsWith('/dashboard/profile')) return <ProfilePage onOpenAccess={() => onNavigate('/access')} />
   if (path.startsWith('/dashboard/settings/notifications')) return <NotificationsPage />
+  if (path.startsWith('/dashboard/settings/rules')) return <RulesPage />
   if (path.startsWith('/dashboard/settings')) return <SettingsPage />
   return <OverviewPage onNavigate={onNavigate} />
 }
